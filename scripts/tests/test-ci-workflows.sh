@@ -4,7 +4,8 @@
 # written still gets summary.sh's "no report" summary instead of a blank one. Also: lint job
 # wiring, the test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci
 # test-step parity, the results upload on a red or retried run, the weekly failure and retry issue,
-# the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's skips (draft, fork, claude[bot]), its one granted tool, the gh commands it denies, its
+# the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
+# skips (draft, fork, claude[bot]), its one granted tool, the gh commands it denies, its
 # claude_args' --setting-sources user, its PR files step, CLAUDE.md copies, prompt and outcome step,
 # and the @claude job's owner check and checkout credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
