@@ -4,7 +4,7 @@
 # at the PR files in its prompt, and prints the review's outcome, with background tasks off.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
     steps:
       - name: PR files for the review
         shell: bash

@@ -1,7 +1,7 @@
 # Must fail: claude_args drops --setting-sources user, so the review loads the repo's .claude/settings.json allowlist.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
     steps:
       - name: PR files for the review
         shell: bash

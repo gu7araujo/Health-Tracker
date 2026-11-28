@@ -218,9 +218,10 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
   fail "ci.yml: the Simulator runtime step must run only when MODE is --full (if: env.MODE == '--full')"
 
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
-grep -qxF "    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository" \
+# The @claude bot's pushes skip it: the action refuses a bot actor without allowed_bots (#126).
+grep -qxF "    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'" \
   "$WORKFLOWS/claude-code-review.yml" ||
-  fail "claude-code-review.yml: the job must skip draft and fork PRs"
+  fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] actor"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
