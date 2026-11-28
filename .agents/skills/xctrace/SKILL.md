@@ -14,7 +14,7 @@ Before running any `xctrace` command, read `references/xctrace-overview.md`. The
 # Recording HealthTracker
 
 1. **Build** with the Xcode MCP `BuildProject` (in a worktree, `XcodeOpenWorkspace` first). The app is the `Debug-iphonesimulator/HealthTracker.app` path in the build log at `fullLogPath`. **Done when:** you hold that path.
-2. **Pick a simulator of your own:** this worktree's `HT-<branch>` clone (`xcrun simctl list devices | grep HT-`), or one that is shut down. A booted simulator you did not boot belongs to another session. Boot it with `xcrun simctl boot <UDID>` and `xcrun simctl bootstatus <UDID> -b`, then `xcrun simctl install <UDID> <app>`. For realistic data, seed the store with `mock-sim-data`. **Done when:** the app is installed on a booted simulator you own.
+2. **Pick a simulator of your own:** this worktree's `HT-<branch>` clone (`xcrun simctl list devices | grep HT-`), or a new one made with the `cli-test` skill's `simctl clone` step. Every other simulator belongs to the user or another session. Boot it with `xcrun simctl boot <UDID>` and `xcrun simctl bootstatus <UDID> -b`, then `xcrun simctl install <UDID> <app>`. For realistic data, seed the store with `mock-sim-data`. **Done when:** the app is installed on a booted simulator you own.
 3. **Record** into the gitignored `build/traces/`, which you create first (`mkdir -p build/traces`: `record` fails with `File does not exist` otherwise):
    ```bash
    xcrun xctrace record --template 'Time Profiler' --instrument 'Hangs' \
