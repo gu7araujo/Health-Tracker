@@ -136,5 +136,8 @@
     "swift-concurrency@swift-concurrency-agent-skill": true,
     "swift-testing-expert@swift-testing-agent-skill": true,
     "swift-api-design-guidelines@swift-api-design-guidelines-skill": false
+  },
+  "worktree": {
+    "bgIsolation": "none"
   }
 }
