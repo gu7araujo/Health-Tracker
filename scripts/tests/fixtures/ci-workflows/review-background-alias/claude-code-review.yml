@@ -1,7 +1,7 @@
 # Must pass: the review step takes its env through a YAML alias, which GitHub Actions accepts.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
     env: &review_env
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
     steps:

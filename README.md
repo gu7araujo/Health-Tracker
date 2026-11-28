@@ -340,7 +340,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
 
   It allows `SKIP_QUALITY=1 git push`, because a cloud session has no Xcode and can't pass the pre-push gate. CI runs the gate on every push to an open PR.
 - A Claude Code hook (`.claude/hooks/format-swift.sh`) formats and lints every Swift file an agent edits, so it sees violations immediately. If SwiftFormat or SwiftLint can't run, the hook reports that as an error instead of passing. Another (`swift-bash-edits.sh`) refuses a Bash command that writes a `.swift` file in the checkout, so agents' Swift edits go through the first.
-- Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot. They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
+- Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot (except an event by the `@claude` bot: its push, or its opening or readying the PR, skips `claude-review` and the skipped check passes the ruleset, so review those commits yourself before merging). They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
 
 ## Script reference
 

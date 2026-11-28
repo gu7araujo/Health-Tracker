@@ -1,7 +1,7 @@
 # Must fail: the outcome step reads permission_denials_count, which the raw result message lacks.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
     steps:
       - name: PR files for the review
         shell: bash
