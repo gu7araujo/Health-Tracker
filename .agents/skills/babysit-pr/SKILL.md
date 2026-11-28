@@ -60,4 +60,4 @@ If a merged or open PR that overlaps this one makes it obsolete, stop watching a
 
 ## 4. Stop
 
-While nothing changed, stay silent: post no status comments. Stop when, on the latest commit, `claude-review` has finished (a green check can mean it reviewed nothing: `quality-gate` section 6), every required check is green, and no bot thread is unresolved. The user merges every PR: report the PR ready with its link.
+While nothing changed, stay silent: post no status comments. Stop when, on the latest commit, `claude-review` has finished (a green check can mean it reviewed nothing, and a skipped one on a `claude[bot]` commit means it never ran: `quality-gate` section 6), every required check is green, and no bot thread is unresolved. The user merges every PR: report the PR ready with its link.
