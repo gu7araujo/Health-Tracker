@@ -111,7 +111,7 @@ Tool preference:
 
 **Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
 
-**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (Instruments, or `measure(metrics:)` in a `HealthTrackerUITests` test; the unit-test target takes no XCTest), then bisect. Measure first, fix second.
+**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (an Instruments trace with the `xctrace` skill, or `measure(metrics:)` in a `HealthTrackerUITests` test; the unit-test target takes no XCTest), then bisect. Measure first, fix second.
 
 ## Phase 5: Fix + regression test
 
