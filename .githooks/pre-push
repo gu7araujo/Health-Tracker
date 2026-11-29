@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Refuses pushes to main, warns (never blocks) if the persisted JSON shape changed since
 # origin/main without a migration, then runs the quality gate (scripts/quality --fast,
-# or $QUALITY_CMD). SKIP_QUALITY=1 skips the gate. Off macOS (a Linux cloud session, no Xcode)
-# the default gate can't run, so it is skipped with a pointer to CI; $QUALITY_CMD still runs.
-# A push that sends no code (every ref a delete, or nothing to update) skips the guard and the gate.
+# or $QUALITY_CMD) on the checked-out tree, so before it runs it refuses a push that sends a
+# commit other than HEAD. SKIP_QUALITY=1 skips the gate and that check. Off macOS (a Linux
+# cloud session, no Xcode) the default gate can't run, so it and that check are skipped with a pointer to CI;
+# $QUALITY_CMD still runs. A push that sends no code (every ref a delete, or nothing to
+# update) skips the guard and the gate.
 set -euo pipefail
 
 sends_code=0
+head_sha=$(git rev-parse HEAD)
+other_sha=""
 # Each line is "<local ref> <local sha> <remote ref> <remote sha>". The local ref is the
 # refspec source as typed and can contain spaces, so read the other three from the right.
 while read -r -a fields; do
@@ -17,7 +21,10 @@ while read -r -a fields; do
     echo "pre-push: refusing to push to main. Push a branch and open a pull request." >&2
     exit 1
   fi
-  [[ "$local_sha" =~ ^0+$ ]] || sends_code=1
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+  sends_code=1
+  # ^{commit} peels an annotated tag to the commit it points at.
+  [ "$(git rev-parse "$local_sha^{commit}")" = "$head_sha" ] || other_sha=$local_sha
 done
 [ "$sends_code" = 1 ] || exit 0
 
@@ -37,6 +44,11 @@ host="$(uname -s)"
 if [ -z "${QUALITY_CMD:-}" ] && [ "$host" != Darwin ]; then
   echo "pre-push: ⚠️  $host has no Xcode for scripts/quality, skipping the quality gate: dispatch CI on this branch (.agents/skills/quality-gate/CLOUD.md)." >&2
   exit 0
+fi
+
+if [ -n "$other_sha" ]; then
+  echo "pre-push: refusing to push $other_sha: the gate runs on the checked-out HEAD ($head_sha). To push another branch, check it out first, or push with SKIP_QUALITY=1." >&2
+  exit 1
 fi
 
 eval "${QUALITY_CMD:-scripts/quality --fast}"

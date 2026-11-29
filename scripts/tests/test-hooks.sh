@@ -207,6 +207,18 @@ test_push_off_macos_skips_the_default_gate_and_points_at_ci() {
   [ -n "$(git ls-remote origin refs/heads/feat/linux)" ] || { echo "branch not pushed"; return 1; }
 }
 
+test_push_off_macos_of_a_branch_other_than_head_skips_the_gate() {
+  new_repo push-linux-other
+  git switch -q -c feat/b
+  git commit -q --allow-empty -m "b only"
+  git switch -q -c feat/a main
+  fake_uname Linux
+  local out
+  out="$(git push -q origin feat/b 2>&1)" || { echo "push failed: $out"; return 1; }
+  [[ "$out" == *"skipping the quality gate"* ]] || { echo "missing warning: $out"; return 1; }
+  [ -n "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b not pushed"; return 1; }
+}
+
 test_push_off_macos_still_runs_an_explicit_quality_command() {
   new_repo push-linux-cmd
   git switch -q -c feat/linux-cmd
@@ -237,6 +249,38 @@ test_push_with_nothing_to_update_skips_the_quality_command() {
   QUALITY_CMD="$WORK/quality" git push -q origin feat/same 2>/dev/null || { echo "up-to-date push failed"; return 1; }
   [ ! -e "$WORK/quality-ran" ] || { echo "quality ran on a push with nothing to update"; return 1; }
   [ ! -e "$WORK/guard-ran" ] || { echo "persisted-shape guard ran on a push with nothing to update"; return 1; }
+}
+
+test_push_of_a_branch_other_than_head_is_refused() {
+  new_repo push-other
+  git switch -q -c feat/b
+  git commit -q --allow-empty -m "b only"
+  git switch -q -c feat/a main
+  stub "$WORK/quality" "$WORK/quality-ran" 0
+  local out
+  if out="$(QUALITY_CMD="$WORK/quality" git push origin feat/b 2>&1)"; then echo "push of feat/b from feat/a succeeded"; return 1; fi
+  [[ "$out" == *"check it out first"*"SKIP_QUALITY=1"* ]] || { echo "missing message: $out"; return 1; }
+  [ ! -e "$WORK/quality-ran" ] || { echo "quality ran on the checked-out tree"; return 1; }
+  [ -z "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b reached the remote"; return 1; }
+}
+
+test_push_of_an_annotated_tag_on_head_runs_the_quality_command() {
+  new_repo push-tag
+  git switch -q -c feat/tag
+  git tag -a v1 -m v1
+  stub "$WORK/quality" "$WORK/quality-ran" 0
+  local out
+  out="$(QUALITY_CMD="$WORK/quality" git push origin v1 2>&1)" || { echo "tag push failed: $out"; return 1; }
+  [ -e "$WORK/quality-ran" ] || { echo "quality not run"; return 1; }
+}
+
+test_skip_quality_pushes_a_branch_other_than_head() {
+  new_repo push-other-skip
+  git switch -q -c feat/b
+  git commit -q --allow-empty -m "b only"
+  git switch -q -c feat/a main
+  SKIP_QUALITY=1 git push -q origin feat/b 2>/dev/null || { echo "SKIP_QUALITY push of feat/b failed"; return 1; }
+  [ -n "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b not pushed"; return 1; }
 }
 
 test_push_with_a_spaced_zero_source_still_runs_the_quality_command() {
