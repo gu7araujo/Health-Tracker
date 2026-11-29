@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Refuses pushes to main, warns (never blocks) if the persisted JSON shape changed since
 # origin/main without a migration, then runs the quality gate (scripts/quality --fast,
-# or $QUALITY_CMD). SKIP_QUALITY=1 skips the gate. A push that sends no code (every ref a
-# delete, or nothing to update) skips the guard and the gate.
+# or $QUALITY_CMD). SKIP_QUALITY=1 skips the gate. Off macOS (a Linux cloud session, no Xcode)
+# the default gate can't run, so it is skipped with a pointer to CI; $QUALITY_CMD still runs.
+# A push that sends no code (every ref a delete, or nothing to update) skips the guard and the gate.
 set -euo pipefail
 
 sends_code=0
@@ -29,6 +30,12 @@ fi
 
 if [ "${SKIP_QUALITY:-}" = "1" ]; then
   echo "pre-push: ⚠️  SKIP_QUALITY=1, skipping the quality gate: CI re-runs the gate only on an open PR, and not on docs-only changes." >&2
+  exit 0
+fi
+
+host="$(uname -s)"
+if [ -z "${QUALITY_CMD:-}" ] && [ "$host" != Darwin ]; then
+  echo "pre-push: ⚠️  $host has no Xcode for scripts/quality, skipping the quality gate: dispatch CI on this branch (.agents/skills/quality-gate/CLOUD.md)." >&2
   exit 0
 fi
 
