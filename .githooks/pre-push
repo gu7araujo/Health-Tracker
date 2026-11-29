@@ -21,7 +21,8 @@ while read -r -a fields; do
   fi
   [[ "$local_sha" =~ ^0+$ ]] && continue
   sends_code=1
-  [ "$local_sha" = "$head_sha" ] || other_sha=$local_sha
+  # ^{commit} peels an annotated tag to the commit it points at.
+  [ "$(git rev-parse "$local_sha^{commit}")" = "$head_sha" ] || other_sha=$local_sha
 done
 [ "$sends_code" = 1 ] || exit 0
 

@@ -221,6 +221,16 @@ test_push_of_a_branch_other_than_head_is_refused() {
   [ -z "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b reached the remote"; return 1; }
 }
 
+test_push_of_an_annotated_tag_on_head_runs_the_quality_command() {
+  new_repo push-tag
+  git switch -q -c feat/tag
+  git tag -a v1 -m v1
+  stub "$WORK/quality" "$WORK/quality-ran" 0
+  local out
+  out="$(QUALITY_CMD="$WORK/quality" git push origin v1 2>&1)" || { echo "tag push failed: $out"; return 1; }
+  [ -e "$WORK/quality-ran" ] || { echo "quality not run"; return 1; }
+}
+
 test_skip_quality_pushes_a_branch_other_than_head() {
   new_repo push-other-skip
   git switch -q -c feat/b
