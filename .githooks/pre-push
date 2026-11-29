@@ -3,7 +3,7 @@
 # origin/main without a migration, then runs the quality gate (scripts/quality --fast,
 # or $QUALITY_CMD) on the checked-out tree, so before it runs it refuses a push that sends a
 # commit other than HEAD. SKIP_QUALITY=1 skips the gate and that check. Off macOS (a Linux
-# cloud session, no Xcode) the default gate can't run, so it is skipped with a pointer to CI;
+# cloud session, no Xcode) the default gate can't run, so it and that check are skipped with a pointer to CI;
 # $QUALITY_CMD still runs. A push that sends no code (every ref a delete, or nothing to
 # update) skips the guard and the gate.
 set -euo pipefail
