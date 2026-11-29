@@ -33,6 +33,14 @@ stub() {
   chmod +x "$1"
 }
 
+# Puts a uname first on PATH that reports the kernel name $1, so a test picks the host the hook sees.
+fake_uname() {
+  mkdir -p "$WORK/bin-$1"
+  printf '#!/usr/bin/env bash\necho %s\n' "$1" > "$WORK/bin-$1/uname"
+  chmod +x "$WORK/bin-$1/uname"
+  PATH="$WORK/bin-$1:$PATH"
+}
+
 test_commit_on_main_is_refused() {
   new_repo main-commit
   echo hi > notes.txt && git add notes.txt
@@ -177,12 +185,47 @@ test_push_is_blocked_by_a_failing_quality_command() {
 
 test_push_defaults_to_scripts_quality_fast_from_repo_root() {
   new_repo push-default
+  fake_uname Darwin
   git switch -q -c feat/default
   mkdir -p scripts sub
   printf '#!/usr/bin/env bash\necho "$*" > "%s"\n' "$WORK/quality-args" > scripts/quality
   chmod +x scripts/quality
   (cd sub && git push -q origin feat/default) || { echo "push failed"; return 1; }
   [ "$(cat "$WORK/quality-args" 2>/dev/null)" = "--fast" ] || { echo "scripts/quality --fast not run"; return 1; }
+}
+
+test_push_off_macos_skips_the_default_gate_and_points_at_ci() {
+  new_repo push-linux
+  git switch -q -c feat/linux
+  fake_uname Linux
+  mkdir -p scripts
+  stub scripts/quality "$WORK/quality-ran" 1
+  local out
+  out="$(git push -q origin feat/linux 2>&1)" || { echo "push failed: $out"; return 1; }
+  [ ! -e "$WORK/quality-ran" ] || { echo "scripts/quality ran on Linux"; return 1; }
+  [[ "$out" == *"Linux"*"skipping the quality gate"*"CLOUD.md"* ]] || { echo "missing warning: $out"; return 1; }
+  [ -n "$(git ls-remote origin refs/heads/feat/linux)" ] || { echo "branch not pushed"; return 1; }
+}
+
+test_push_off_macos_of_a_branch_other_than_head_skips_the_gate() {
+  new_repo push-linux-other
+  git switch -q -c feat/b
+  git commit -q --allow-empty -m "b only"
+  git switch -q -c feat/a main
+  fake_uname Linux
+  local out
+  out="$(git push -q origin feat/b 2>&1)" || { echo "push failed: $out"; return 1; }
+  [[ "$out" == *"skipping the quality gate"* ]] || { echo "missing warning: $out"; return 1; }
+  [ -n "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b not pushed"; return 1; }
+}
+
+test_push_off_macos_still_runs_an_explicit_quality_command() {
+  new_repo push-linux-cmd
+  git switch -q -c feat/linux-cmd
+  fake_uname Linux
+  stub "$WORK/quality" "$WORK/quality-ran" 1
+  if QUALITY_CMD="$WORK/quality" git push -q origin feat/linux-cmd 2>/dev/null; then echo "push succeeded"; return 1; fi
+  [ -e "$WORK/quality-ran" ] || { echo "QUALITY_CMD not run on Linux"; return 1; }
 }
 
 test_push_that_only_deletes_a_branch_skips_the_quality_command() {
