@@ -208,6 +208,27 @@ test_push_with_nothing_to_update_skips_the_quality_command() {
   [ ! -e "$WORK/guard-ran" ] || { echo "persisted-shape guard ran on a push with nothing to update"; return 1; }
 }
 
+test_push_of_a_branch_other_than_head_is_refused() {
+  new_repo push-other
+  git switch -q -c feat/b
+  git commit -q --allow-empty -m "b only"
+  git switch -q -c feat/a main
+  stub "$WORK/quality" "$WORK/quality-ran" 0
+  local out
+  if out="$(QUALITY_CMD="$WORK/quality" git push origin feat/b 2>&1)"; then echo "push of feat/b from feat/a succeeded"; return 1; fi
+  [[ "$out" == *"check it out first"*"SKIP_QUALITY=1"* ]] || { echo "missing message: $out"; return 1; }
+  [ ! -e "$WORK/quality-ran" ] || { echo "quality ran on the checked-out tree"; return 1; }
+  [ -z "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b reached the remote"; return 1; }
+}
+
+test_skip_quality_pushes_a_branch_other_than_head() {
+  new_repo push-other-skip
+  git switch -q -c feat/b
+  git switch -q -c feat/a main
+  SKIP_QUALITY=1 git push -q origin feat/b 2>/dev/null || { echo "SKIP_QUALITY push of feat/b failed"; return 1; }
+  [ -n "$(git ls-remote origin refs/heads/feat/b)" ] || { echo "feat/b not pushed"; return 1; }
+}
+
 test_push_with_a_spaced_zero_source_still_runs_the_quality_command() {
   new_repo push-spaced
   git switch -q -c feat/spaced

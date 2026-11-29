@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Refuses pushes to main, warns (never blocks) if the persisted JSON shape changed since
 # origin/main without a migration, then runs the quality gate (scripts/quality --fast,
-# or $QUALITY_CMD). SKIP_QUALITY=1 skips the gate. A push that sends no code (every ref a
-# delete, or nothing to update) skips the guard and the gate.
+# or $QUALITY_CMD) on the checked-out tree, so it refuses a push that sends a commit other
+# than HEAD. SKIP_QUALITY=1 skips the gate and that check. A push that sends no code (every
+# ref a delete, or nothing to update) skips the guard and the gate.
 set -euo pipefail
 
 sends_code=0
+head_sha=$(git rev-parse HEAD)
+other_sha=""
 # Each line is "<local ref> <local sha> <remote ref> <remote sha>". The local ref is the
 # refspec source as typed and can contain spaces, so read the other three from the right.
 while read -r -a fields; do
@@ -16,9 +19,16 @@ while read -r -a fields; do
     echo "pre-push: refusing to push to main. Push a branch and open a pull request." >&2
     exit 1
   fi
-  [[ "$local_sha" =~ ^0+$ ]] || sends_code=1
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+  sends_code=1
+  [ "$local_sha" = "$head_sha" ] || other_sha=$local_sha
 done
 [ "$sends_code" = 1 ] || exit 0
+
+if [ -n "$other_sha" ] && [ "${SKIP_QUALITY:-}" != "1" ]; then
+  echo "pre-push: refusing to push $other_sha: the gate runs on the checked-out HEAD ($head_sha). To push another branch, check it out first, or push with SKIP_QUALITY=1." >&2
+  exit 1
+fi
 
 cd "$(git rev-parse --show-toplevel)"
 
