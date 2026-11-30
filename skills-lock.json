@@ -46,45 +46,5 @@
       "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
       "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca"
     }
-  },
-  "local": {
-    "comment": "Skills in .agents/skills that the skills CLI does not manage, and local edits to the ones it does. A CLI update of an edited skill overwrites the edit, and a CLI install rewrites this file and drops this block: adopt and update through the vendored-skills skill.",
-    "vendoredFromXcode": [
-      "app-intents-specialist",
-      "app-intents-whats-new-27",
-      "device-interaction",
-      "swiftui-specialist",
-      "swiftui-whats-new-27"
-    ],
-    "vendoredByCopy": {
-      "pr-post-audit": "akitaonrails/my-skills@1aba042, pr-post-audit",
-      "unslop": "cursor/plugins@3dbd22f, pstack/skills/unslop"
-    },
-    "repoOwned": [
-      "agent-docs-placement",
-      "app-copy",
-      "cli-build",
-      "cli-test",
-      "file-pr",
-      "issue-tracking",
-      "mock-sim-data",
-      "parallel-agents",
-      "quality-gate",
-      "retro",
-      "reviewing",
-      "vendored-skills"
-    ],
-    "edited": {
-      "writing-for-agents": "Pruning: a shelf-life bullet (lines that stay true across the next release, feature and machine; branch and status facts go in the PR or an issue)",
-      "tdd": "fitted to the iOS repo (#25); evidence-path.md adapted from akitaonrails/my-skills@1aba042 verification-planning",
-      "wait-what": "fitted to the iOS repo (#25)",
-      "diagnosing-bugs": "fitted to the iOS repo: Xcode MCP loops in place of web ones, an earlier-fix search before hypothesising, repo skill pointers",
-      "pr-post-audit": "rewritten for a solo repo whose PRs the user merges: contributor-trust, changelog and deploy phases removed, the interaction sweep fitted to HealthTracker",
-      "unslop": "model-invoked, scoped to prose people read, including every reply the user reads in a main session; examples swapped for this repo's",
-      "device-interaction": "tool name fixed (#73); triggers in the description, start recipe and HealthTracker examples (#69)",
-      "swiftui-specialist": "description starts with \"Use whenever writing, editing or reviewing SwiftUI views.\" (#70)",
-      "handoff": "T3 Code line: forking a thread carries its context",
-      "claude-handoff": "T3 Code line: claude --bg runs outside T3 Code's thread list; forking carries the context"
-    }
   }
 }

@@ -425,8 +425,35 @@ rm "$PROJECT/.claude/settings.local.json" "$PROJECT/.claude/settings.json"
 deny skill-required.sh "$(edit_input "$TEST_FILE" k9)"
 [ -z "$out" ] || fail "a plugin no settings file enables should not gate: $out"
 unset CLAUDE_CONFIG_DIR CLAUDE_PROJECT_DIR
+# A skill, its records or a skills tool is refused until managing-skills is loaded.
+for rel in .agents/skills/tdd/SKILL.md .agents/skills/new-skill/SKILL.md .claude/skills/cleanup-worktrees/SKILL.md \
+  .agents/skill-sources.json skills-lock.json; do
+  deny skill-required.sh "$(edit_input "$ROOT/$rel" k10)"
+  [[ "$out" == deny* && "$out" == *'Skill("managing-skills")'* && "$out" == *".agents/skill-sources.json"* ]] ||
+    fail "an edit to $rel without managing-skills should be denied, naming the skill and the registry: $out"
+done
+load managing-skills k10
+deny skill-required.sh "$(edit_input "$ROOT/.agents/skills/tdd/SKILL.md" k10)"
+[ -z "$out" ] || fail "a skill edit after loading managing-skills should pass: $out"
+for command in "npx skills update tdd" "npx -y skills@latest add mattpocock/skills --skill grilling" "npx skills remove grilling" \
+  "npx skills experimental_install" "xcrun agent skills export" "rm -rf .agents/skills/grilling" \
+  "git mv .agents/skills/a .agents/skills/b" "cd /tmp && ln -s ../../.agents/skills/a .claude/skills/a" \
+  "cp -R build/vendor/tdd/theirs/. .agents/skills/tdd/"; do
+  deny skill-required.sh "$(read_input "$command" k11)"
+  [[ "$out" == deny* && "$out" == *'Skill("managing-skills")'* ]] ||
+    fail "\`$command\` without managing-skills should be denied, naming the skill: $out"
+done
+for command in "cat .agents/skills/tdd/SKILL.md" "grep -rn red .agents/skills" "npx skills list" "npx skills find tdd" \
+  "git diff .agents/skills" "cp -R .agents/skills/tdd build/vendor/tdd/ours" "scripts/quality --fast" \
+  "git commit -m 'rm -rf .agents/skills/x'"; do
+  deny skill-required.sh "$(read_input "$command" k11)"
+  [ "$code" -eq 0 ] && [ -z "$out" ] || fail "\`$command\` changes no skill and should pass (code $code): $out"
+done
+load managing-skills k11
+deny skill-required.sh "$(read_input "npx skills update tdd" k11)"
+[ -z "$out" ] || fail "a skills command after loading managing-skills should pass: $out"
 hook_wired PostToolUse skill-loaded.sh Skill
-for tool in Edit Write MultiEdit mcp__xcode__XcodeWrite mcp__xcode__XcodeUpdate; do
+for tool in Edit Write MultiEdit mcp__xcode__XcodeWrite mcp__xcode__XcodeUpdate Bash; do
   hook_wired PreToolUse skill-required.sh "$tool"
 done
 
