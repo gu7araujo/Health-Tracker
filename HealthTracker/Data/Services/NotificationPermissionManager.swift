@@ -52,44 +52,34 @@ actor NotificationPermissionManager {
         now: Date = Date(),
         logger: LoggerProtocol = LoggerFactory.domainLogger(category: "Notifications")
     ) async {
+        // First launch - request notification permission
+        if !flags.isDone(hasRequestedKey) {
+            let useCase = RequestNotificationPermissionUseCase(
+                notificationService: notificationService,
+                logger: logger
+            )
+            do {
+                let granted = try await useCase.execute()
+                logger.info("Notification permission: \(granted ? "granted" : "denied")")
+            } catch {
+                // Log error but DON'T crash - graceful degradation per NOTIF-03
+                logger.error("Failed to request notification permission: \(error.localizedDescription)")
+            }
+            // Mark as requested regardless of result (granted, denied, or error)
+            // This prevents repeated permission dialogs on subsequent launches
+            flags.markDone(hasRequestedKey)
+        }
+
+        // Schedules the window from now; the use case skips it without permission
         let scheduleUseCase = ScheduleNotificationsUseCase(
             notificationService: notificationService,
             logger: logger
         )
-        let skippingToday = repository.dayData(for: now) != nil
-
-        // Later launch: top the window up (the use case skips it without permission)
-        if flags.isDone(hasRequestedKey) {
-            do {
-                try await scheduleUseCase.execute(now: now, skippingToday: skippingToday)
-            } catch {
-                logger.error("Failed to top up notifications: \(error.localizedDescription)")
-            }
-            return
-        }
-
-        // First launch - request notification permission
-        let useCase = RequestNotificationPermissionUseCase(
-            notificationService: notificationService,
-            logger: logger
-        )
-
         do {
-            let granted = try await useCase.execute()
-            logger.info("Notification permission: \(granted ? "granted" : "denied")")
-
-            // Schedule notifications if permission granted
-            if granted {
-                try await scheduleUseCase.execute(now: now, skippingToday: skippingToday)
-                logger.info("Notifications scheduled successfully")
-            }
+            try await scheduleUseCase.execute(now: now, skippingToday: repository.dayData(for: now) != nil)
         } catch {
             // Log error but DON'T crash - graceful degradation per NOTIF-03
-            logger.error("Failed to request notification permission: \(error.localizedDescription)")
+            logger.error("Failed to schedule notifications: \(error.localizedDescription)")
         }
-
-        // Mark as requested regardless of result (granted, denied, or error)
-        // This prevents repeated permission dialogs on subsequent launches
-        flags.markDone(hasRequestedKey)
     }
 }

@@ -51,7 +51,7 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
     ///   - now: The moment the 30-day window starts from.
     ///   - skippingToday: Leaves today's two reminders out, for a day the user has already logged.
     /// - Throws: An error if scheduling fails (e.g., system error)
-    @concurrent func execute(now: Date = Date(), skippingToday _: Bool = false) async throws {
+    @concurrent func execute(now: Date = Date(), skippingToday: Bool = false) async throws {
         logger.debug("Scheduling notifications for next 30 days")
 
         // Check authorization (NOTIF-02)

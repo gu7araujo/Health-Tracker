@@ -19,8 +19,8 @@ struct NotificationPermissionManagerTests {
 
     private let key = NotificationPermissionManager.hasRequestedKey
 
-    /// Noon UTC on 2024-02-20, so the calendar day is the same in every time zone from UTC-11 to UTC+11.
-    private static let firstLaunch = TestDataBuilder.fixedDate.addingTimeInterval(12 * 60 * 60)
+    /// 2024-02-20.
+    private static let firstLaunch = TestDataBuilder.fixedNoon
 
     /// 2024-03-22, 31 days after the first launch.
     private static let laterLaunch = firstLaunch.addingTimeInterval(31 * 24 * 60 * 60)
@@ -132,7 +132,6 @@ struct NotificationPermissionManagerTests {
         await run(flags: flags, service: service)
 
         #expect(service.requestAuthorizationCalled)
-        #expect(!service.authorizationStatusCalled)
         #expect(!service.scheduleNotificationCalled)
         #expect(flags.isDone(key))
     }
