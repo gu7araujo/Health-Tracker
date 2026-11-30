@@ -220,9 +220,11 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
 
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
 # The @claude bot's and Dependabot's events skip it: the action refuses a bot actor without
-# allowed_bots (#126, #174).
-grep -qxF "    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" \
-  "$WORKFLOWS/claude-code-review.yml" ||
+# allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one (#175).
+ruby -ryaml -e '
+  exit(YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude-review", "if") == ARGV[1])
+' "$WORKFLOWS/claude-code-review.yml" \
+  "github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" ||
   fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
@@ -462,6 +464,8 @@ if [ $# -eq 0 ]; then
   fixture review-bot 1
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-dependabot 1
+  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-decoy 1
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
