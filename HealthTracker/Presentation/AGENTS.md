@@ -66,7 +66,7 @@ Group keys by feature area with snake_case prefixes:
 Unidirectional flow — the ViewModel owns state, views render it and report intent through closures.
 
 <rule_1>
-**STATELESS SECTION VIEWS** — `MealsSectionView`, `WorkoutsSectionView`, `WaterSectionView`, and `MoodSectionView` take plain values in and closures out; they never hold the `MainViewModel`. Only `MainView` and `AddEditModal` reference the VM. New sections follow suit: data in, intent out.
+**STATELESS SECTION VIEWS** — each `*SectionView` takes plain values in and closures out; it never holds the `MainViewModel`. Only screen-level views (`MainView`, `AddEditModal`) reference the VM. New sections follow suit: data in, intent out.
 </rule_1>
 
 <rule_2>
@@ -75,7 +75,7 @@ Unidirectional flow — the ViewModel owns state, views render it and report int
 
 <rule_3>
 **PRESENTATION TESTS** — cover the ViewModel and the user-facing flows.
-- `MainViewModel`: each CRUD op (add/update/delete/move meal & workout, water, mood) against use-case fakes; `selectedDate` → `currentDayData`/`currentDayStatus`/`currentDayExplanation`; `ensureDayDataExists` creates but does not persist an empty day.
-- UI flows: drive through `AccessibilityID` in `HealthTrackerUITests` — meal/workout add-edit-delete, water/mood, calendar navigation and empty states.
+- `MainViewModel`: each CRUD op against use-case fakes; `selectedDate` → `currentDayData`/`currentDayStatus`/`currentDayExplanation`; `ensureDayDataExists` creates but does not persist an empty day.
+- UI flows: drive each user-facing flow, including calendar navigation and empty states, through `AccessibilityID` in `HealthTrackerUITests`.
 - Any new identifier lands in both `AccessibilityID.swift` and its UITests mirror.
 </rule_3>
