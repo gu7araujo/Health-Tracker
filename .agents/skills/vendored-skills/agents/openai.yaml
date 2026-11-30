@@ -1,0 +1,3 @@
+interface:
+  display_name: "Vendored Skills"
+  short_description: "Adopt or update a third-party skill without losing its adaptation"

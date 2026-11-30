@@ -48,7 +48,7 @@
     }
   },
   "local": {
-    "comment": "Skills in .agents/skills that the skills CLI does not manage, and local edits to the ones it does. A CLI update of an edited skill overwrites the edit: re-apply it. A CLI install rewrites this file and drops this block: restore it from git afterwards.",
+    "comment": "Skills in .agents/skills that the skills CLI does not manage, and local edits to the ones it does. A CLI update of an edited skill overwrites the edit, and a CLI install rewrites this file and drops this block: adopt and update through the vendored-skills skill.",
     "vendoredFromXcode": [
       "app-intents-specialist",
       "app-intents-whats-new-27",
@@ -71,7 +71,8 @@
       "parallel-agents",
       "quality-gate",
       "retro",
-      "reviewing"
+      "reviewing",
+      "vendored-skills"
     ],
     "edited": {
       "writing-for-agents": "Pruning: a shelf-life bullet (lines that stay true across the next release, feature and machine; branch and status facts go in the PR or an issue)",
