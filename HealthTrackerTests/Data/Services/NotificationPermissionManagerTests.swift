@@ -57,13 +57,12 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("A later launch leaves today's reminders out once today is logged")
-    func setUpOnLaunch_laterLaunchWithTodayLogged_skipsTodaysReminders() async throws {
+    func setUpOnLaunch_laterLaunchWithTodayLogged_skipsTodaysReminders() async {
         let service = MockNotificationService()
         service.authorizationStatusResult = .authorized
         let repository = MockHealthDataRepository()
-        repository.dayDataForDateResult[Self.laterLaunch] = try #require(
-            TestDataBuilder.makeRecordedOptimalDay(date: Self.laterLaunch)
-        )
+        let launch = Self.laterLaunch
+        repository.dayDataForDateResult[launch] = TestDataBuilder.makeRecordedOptimalDay(date: launch)
 
         await run(
             flags: MockMigrationFlagStore(done: [key]),
@@ -96,14 +95,13 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("Today's reminders stay out when today is logged and scheduling fails partway")
-    func setUpOnLaunch_todayLoggedSchedulingThrows_cancelsTodaysReminders() async throws {
+    func setUpOnLaunch_todayLoggedSchedulingThrows_cancelsTodaysReminders() async {
         let service = MockNotificationService()
         service.authorizationStatusResult = .authorized
         service.scheduleNotificationError = TestError.boom
         let repository = MockHealthDataRepository()
-        repository.dayDataForDateResult[Self.laterLaunch] = try #require(
-            TestDataBuilder.makeRecordedOptimalDay(date: Self.laterLaunch)
-        )
+        let launch = Self.laterLaunch
+        repository.dayDataForDateResult[launch] = TestDataBuilder.makeRecordedOptimalDay(date: launch)
 
         await run(
             flags: MockMigrationFlagStore(done: [key]),
