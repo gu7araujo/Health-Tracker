@@ -75,14 +75,19 @@ actor NotificationPermissionManager {
         do {
             try await ScheduleNotificationsUseCase(notificationService: notificationService, logger: logger)
                 .execute(now: now)
-            // Checked after scheduling, so a day logged while the window was scheduled is caught too
-            if repository.dayData(for: now) != nil {
-                try await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
-                    .execute(now: now)
-            }
         } catch {
             // Log error but DON'T crash - graceful degradation per NOTIF-03
             logger.error("Failed to schedule notifications: \(error.localizedDescription)")
+        }
+
+        // Checked after scheduling, even a failed one, so a day logged while the window was scheduled is caught too
+        if repository.dayData(for: now) != nil {
+            do {
+                try await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
+                    .execute(now: now)
+            } catch {
+                logger.error("Failed to cancel today's notifications: \(error.localizedDescription)")
+            }
         }
     }
 }
