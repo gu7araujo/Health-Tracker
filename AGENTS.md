@@ -1,6 +1,6 @@
 # Project: Health Tracker iOS Mobile App
 
-HealthTracker is an iOS 26.0 health tracking app built with SwiftUI and Swift 6: it logs meals, water, workouts and mood, and rates each day. Clean Architecture, with Domain, Data and Presentation layers.
+HealthTracker is an iOS health tracking app built with SwiftUI and Swift 6: it logs a user's day and rates it. Clean Architecture, with Domain, Data and Presentation layers.
 
 ## Repo Map
 

@@ -74,6 +74,7 @@
       "reviewing"
     ],
     "edited": {
+      "writing-for-agents": "Pruning: a shelf-life bullet (lines that stay true across the next release, feature and machine; branch and status facts go in the PR or an issue)",
       "tdd": "fitted to the iOS repo (#25); evidence-path.md adapted from akitaonrails/my-skills@1aba042 verification-planning",
       "wait-what": "fitted to the iOS repo (#25)",
       "diagnosing-bugs": "fitted to the iOS repo: Xcode MCP loops in place of web ones, an earlier-fix search before hypothesising, repo skill pointers",
