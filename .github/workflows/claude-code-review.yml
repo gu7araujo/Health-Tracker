@@ -14,9 +14,10 @@ jobs:
   claude-review:
     # Draft PRs skip the review; ready_for_review runs it once the PR is ready.
     # Fork PRs skip it too: they get no secrets, so the run could only fail.
-    # Events the @claude bot triggers (its pushes) skip it: claude-code-action refuses a bot actor
-    # without allowed_bots. A skipped required check passes, so a bot commit merges unreviewed by it.
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
+    # Events the @claude bot or Dependabot triggers skip it: claude-code-action refuses a bot actor
+    # without allowed_bots, and Dependabot runs get no secrets. A skipped required check passes, so a
+    # bot commit merges unreviewed by it.
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
