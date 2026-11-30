@@ -95,6 +95,27 @@ struct NotificationPermissionManagerTests {
         #expect(!service.pendingIdentifiers.contains("evening-reminder-2024-03-22"))
     }
 
+    @Test("Today's reminders stay out when today is logged and scheduling fails partway")
+    func setUpOnLaunch_todayLoggedSchedulingThrows_cancelsTodaysReminders() async throws {
+        let service = MockNotificationService()
+        service.authorizationStatusResult = .authorized
+        service.scheduleNotificationError = TestError.boom
+        let repository = MockHealthDataRepository()
+        repository.dayDataForDateResult[Self.laterLaunch] = try #require(
+            TestDataBuilder.makeRecordedOptimalDay(date: Self.laterLaunch)
+        )
+
+        await run(
+            flags: MockMigrationFlagStore(done: [key]),
+            service: service,
+            repository: repository,
+            now: Self.laterLaunch
+        )
+
+        #expect(service.scheduleNotificationIdentifiers == ["lunch-reminder-2024-03-22"])
+        #expect(service.pendingIdentifiers.isEmpty)
+    }
+
     @Test("A later launch without permission doesn't read the store")
     func setUpOnLaunch_notAuthorized_doesNotReadRepository() async {
         let repository = MockHealthDataRepository()
