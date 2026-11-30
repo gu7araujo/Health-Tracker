@@ -179,6 +179,32 @@ struct ScheduleNotificationsUseCaseTests {
         #expect(mockService.scheduleNotificationIdentifiers.count == 60)
     }
 
+    /// Noon UTC on 2024-02-20 keeps the calendar day the same from UTC-11 to UTC+11.
+    @Test func execute_startsTheWindowAtNow() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: MockLogger())
+
+        try await useCase.execute(now: TestDataBuilder.fixedDate.addingTimeInterval(12 * 60 * 60))
+
+        let identifiers = mockService.scheduleNotificationIdentifiers
+        #expect(identifiers.first == "lunch-reminder-2024-02-20")
+        #expect(identifiers.last == "evening-reminder-2024-03-20")
+    }
+
+    @Test func execute_skippingToday_leavesTodaysRemindersOut() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: MockLogger())
+
+        try await useCase.execute(now: TestDataBuilder.fixedDate.addingTimeInterval(12 * 60 * 60), skippingToday: true)
+
+        let identifiers = mockService.scheduleNotificationIdentifiers
+        #expect(identifiers.count == 58)
+        #expect(identifiers.first == "lunch-reminder-2024-02-21")
+        #expect(identifiers.last == "evening-reminder-2024-03-20")
+    }
+
     @Test func execute_usesDateSpecificIdentifiers() async throws {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()

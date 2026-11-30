@@ -13,11 +13,12 @@ struct HealthTrackerApp: App {
         Self.startUp(
             isTesting: UITestingSupport.skipsStartup,
             migrate: DataMigration.migrateIfNeeded,
-            requestPermission: { await NotificationPermissionManager.requestIfFirstLaunch() }
+            requestPermission: { await NotificationPermissionManager.setUpOnLaunch() }
         )
     }
 
-    /// Production startup: runs data migrations, then requests notification permission on first launch.
+    /// Production startup: runs data migrations, then requests notification permission on first launch
+    /// and tops up the reminders.
     /// Does nothing when `isTesting`; returns the permission request's task otherwise.
     @discardableResult
     static func startUp(

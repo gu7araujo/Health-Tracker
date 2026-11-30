@@ -2,8 +2,9 @@
 //  NotificationPermissionManagerTests.swift
 //  HealthTrackerTests
 //
-//  Tests for NotificationPermissionManager: the first-launch permission flow, driven
-//  through the injected flag store, notification service and logger fakes.
+//  Tests for NotificationPermissionManager: the first-launch permission flow and the reminder
+//  top-up on later launches, driven through the injected flag store, notification service,
+//  repository and logger fakes.
 //
 
 import Foundation
@@ -21,27 +22,32 @@ struct NotificationPermissionManagerTests {
     /// Noon UTC on 2024-02-20, so the calendar day is the same in every time zone from UTC-11 to UTC+11.
     private static let firstLaunch = TestDataBuilder.fixedDate.addingTimeInterval(12 * 60 * 60)
 
+    /// 2024-03-22, 31 days after the first launch.
+    private static let laterLaunch = firstLaunch.addingTimeInterval(31 * 24 * 60 * 60)
+
     private func run(
         flags: MockMigrationFlagStore,
         service: MockNotificationService,
+        repository: MockHealthDataRepository = MockHealthDataRepository(),
         now: Date = firstLaunch
     ) async {
-        await NotificationPermissionManager.requestIfFirstLaunch(
+        await NotificationPermissionManager.setUpOnLaunch(
             flags: flags,
             notificationService: service,
+            repository: repository,
             now: now,
             logger: MockLogger()
         )
     }
 
     @Test("A launch 31 days after the first schedule tops reminders up to the next 30 days")
-    func requestIfFirstLaunch_laterLaunch_extendsReminderWindow() async {
+    func setUpOnLaunch_laterLaunch_extendsReminderWindow() async {
         let flags = MockMigrationFlagStore()
         let service = MockNotificationService()
         service.authorizationStatusResult = .authorized
         await run(flags: flags, service: service)
 
-        await run(flags: flags, service: service, now: Self.firstLaunch.addingTimeInterval(31 * 24 * 60 * 60))
+        await run(flags: flags, service: service, now: Self.laterLaunch)
 
         let pending = service.pendingIdentifiers
         #expect(pending.count == 60)
@@ -50,13 +56,49 @@ struct NotificationPermissionManagerTests {
         #expect(!pending.contains("evening-reminder-2024-03-21"))
     }
 
+    @Test("A later launch leaves today's reminders out once today is logged")
+    func setUpOnLaunch_laterLaunchWithTodayLogged_skipsTodaysReminders() async throws {
+        let service = MockNotificationService()
+        service.authorizationStatusResult = .authorized
+        let repository = MockHealthDataRepository()
+        repository.dayDataForDateResult[Self.laterLaunch] = try #require(
+            TestDataBuilder.makeRecordedOptimalDay(date: Self.laterLaunch)
+        )
+
+        await run(
+            flags: MockMigrationFlagStore(done: [key]),
+            service: service,
+            repository: repository,
+            now: Self.laterLaunch
+        )
+
+        let pending = service.pendingIdentifiers
+        #expect(pending.count == 58)
+        #expect(!pending.contains("lunch-reminder-2024-03-22"))
+        #expect(!pending.contains("evening-reminder-2024-03-22"))
+        #expect(pending.contains("lunch-reminder-2024-03-23"))
+    }
+
+    @Test("A later launch survives a scheduling error")
+    func setUpOnLaunch_laterLaunchSchedulingThrows_doesNotRequest() async {
+        let flags = MockMigrationFlagStore(done: [key])
+        let service = MockNotificationService()
+        service.authorizationStatusResult = .authorized
+        service.scheduleNotificationError = TestError.boom
+
+        await run(flags: flags, service: service, now: Self.laterLaunch)
+
+        #expect(service.scheduleNotificationIdentifiers.count == 1)
+        #expect(!service.requestAuthorizationCalled)
+    }
+
     @Test("The flag key is unchanged, so existing users are not prompted again")
     func hasRequestedKey_matchesPersistedKey() {
         #expect(key == "hasRequestedNotificationPermission")
     }
 
-    @Test("Skips the request when permission was already requested")
-    func requestIfFirstLaunch_alreadyRequested_doesNotRequest() async {
+    @Test("Skips the request, and schedules nothing without permission, when permission was already requested")
+    func setUpOnLaunch_alreadyRequested_doesNotRequest() async {
         let flags = MockMigrationFlagStore(done: [key])
         let service = MockNotificationService()
 
@@ -68,7 +110,7 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("Requests permission, schedules notifications and sets the flag when granted")
-    func requestIfFirstLaunch_granted_schedulesAndMarksRequested() async {
+    func setUpOnLaunch_granted_schedulesAndMarksRequested() async {
         let flags = MockMigrationFlagStore()
         let service = MockNotificationService()
         service.requestAuthorizationResult = true
@@ -82,7 +124,7 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("Sets the flag without scheduling when permission is denied")
-    func requestIfFirstLaunch_denied_marksRequestedWithoutScheduling() async {
+    func setUpOnLaunch_denied_marksRequestedWithoutScheduling() async {
         let flags = MockMigrationFlagStore()
         let service = MockNotificationService()
         service.requestAuthorizationResult = false
@@ -96,7 +138,7 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("Sets the flag without scheduling when the permission request throws")
-    func requestIfFirstLaunch_requestThrows_marksRequested() async {
+    func setUpOnLaunch_requestThrows_marksRequested() async {
         let flags = MockMigrationFlagStore()
         let service = MockNotificationService()
         service.requestAuthorizationError = TestError.boom
@@ -108,7 +150,7 @@ struct NotificationPermissionManagerTests {
     }
 
     @Test("Sets the flag when scheduling throws")
-    func requestIfFirstLaunch_schedulingThrows_marksRequested() async {
+    func setUpOnLaunch_schedulingThrows_marksRequested() async {
         let flags = MockMigrationFlagStore()
         let service = MockNotificationService()
         service.authorizationStatusResult = .authorized
