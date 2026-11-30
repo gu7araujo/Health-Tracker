@@ -13,7 +13,9 @@ struct HealthTrackerApp: App {
         Self.startUp(
             isTesting: UITestingSupport.skipsStartup,
             migrate: DataMigration.migrateIfNeeded,
-            requestPermission: { await NotificationPermissionManager.setUpOnLaunch() }
+            requestPermission: {
+                await NotificationPermissionManager.setUpOnLaunch(repository: HealthDataRepository(), now: Date())
+            }
         )
     }
 

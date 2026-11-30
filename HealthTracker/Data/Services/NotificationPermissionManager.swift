@@ -48,8 +48,8 @@ actor NotificationPermissionManager {
     static func setUpOnLaunch(
         flags: MigrationFlagStore = UserDefaults.standard,
         notificationService: NotificationServiceProtocol = NotificationService(),
-        repository: HealthDataRepositoryProtocol = HealthDataRepository(),
-        now: Date = Date(),
+        repository: HealthDataRepositoryProtocol,
+        now: Date,
         logger: LoggerProtocol = LoggerFactory.domainLogger(category: "Notifications")
     ) async {
         // First launch - request notification permission
@@ -82,12 +82,9 @@ actor NotificationPermissionManager {
 
         // Checked after scheduling, even a failed one, so a day logged while the window was scheduled is caught too
         if repository.dayData(for: now) != nil {
-            do {
-                try await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
-                    .execute(now: now)
-            } catch {
-                logger.error("Failed to cancel today's notifications: \(error.localizedDescription)")
-            }
+            // Only queues removals, so it never throws in practice
+            try? await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
+                .execute(now: now)
         }
     }
 }
