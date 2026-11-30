@@ -19,6 +19,10 @@ enum TestDataBuilder {
     /// Fixed date for testing date comparisons: Feb 20, 2024 12:00 PM UTC
     static let fixedDatePlusOne = Date(timeIntervalSince1970: 1_708_473_600)
 
+    /// Noon UTC on 2024-02-20: the calendar day is 2024-02-20 in every time zone from UTC-11 to UTC+11,
+    /// for tests that assert date-stamped identifiers.
+    static let fixedNoon = Date(timeIntervalSince1970: 1_708_430_400)
+
     // MARK: - DayData Builders
 
     /// Creates a `DayData` with specified properties.

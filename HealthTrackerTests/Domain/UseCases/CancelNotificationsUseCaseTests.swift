@@ -133,4 +133,14 @@ struct CancelNotificationsUseCaseTests {
         let firstCall = mockService.cancelNotificationsIdentifiers.first
         #expect(firstCall?.allSatisfy { $0.contains(todayString) } == true)
     }
+
+    @Test func execute_cancelsTheDayOfNow() async throws {
+        let mockService = MockNotificationService()
+        let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: MockLogger())
+
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+
+        let expected = [["lunch-reminder-2024-02-20", "evening-reminder-2024-02-20"]]
+        #expect(mockService.cancelNotificationsIdentifiers == expected)
+    }
 }

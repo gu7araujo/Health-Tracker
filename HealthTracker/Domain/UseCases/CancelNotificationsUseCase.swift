@@ -43,10 +43,11 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
     /// Day boundary logic matches app's existing Calendar.current.isDate pattern
     /// for consistency (satisfies NOTIF-13).
     ///
+    /// - Parameter now: A moment in the day whose reminders are cancelled.
     /// - Throws: An error if cancellation fails (rare system error)
-    @concurrent func execute() async throws {
+    @concurrent func execute(now: Date = Date()) async throws {
         // Determine today's date identifiers (NOTIF-13)
-        let today = Calendar.current.startOfDay(for: Date())
+        let today = Calendar.current.startOfDay(for: now)
         let dateString = formatDateForIdentifier(today)
 
         logger.debug("Canceling notifications for date: \(dateString)")

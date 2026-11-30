@@ -7,12 +7,12 @@
 
 import Foundation
 
-/// Actor responsible for managing first-launch notification permission request.
+/// Actor responsible for the launch-time notification setup.
 ///
-/// This actor coordinates the permission request flow that happens once on app first launch.
-/// It uses a flag store (`UserDefaults` in production) to track whether permission has been
-/// requested before, ensuring the request only happens on the first app launch (following iOS
-/// best practices). Dependencies are injected so every branch can be unit-tested with fakes.
+/// On the first launch it requests notification permission, once (following iOS best practices),
+/// tracked by a flag store (`UserDefaults` in production). On every launch with permission
+/// it tops the reminder window up to 30 days ahead. Dependencies are injected so every branch
+/// can be unit-tested with fakes.
 ///
 /// The actor gracefully handles permission denial and errors without crashing the app
 /// (NOTIF-03 requirement).
@@ -24,64 +24,67 @@ actor NotificationPermissionManager {
 
     // MARK: - Public Methods
 
-    /// Requests notification permission on first launch only.
+    /// Requests notification permission on first launch, and keeps 30 days of reminders scheduled.
     ///
-    /// This method checks the flag store to see if permission has been requested before.
-    /// If not, it runs RequestNotificationPermissionUseCase against the notification service.
-    /// The result (granted or denied) is logged but the app continues normally in either case.
+    /// On the first launch it runs RequestNotificationPermissionUseCase against the notification
+    /// service. The result (granted or denied) is logged but the app continues normally in either
+    /// case, and the flag is set so the request never repeats.
     ///
-    /// If permission is granted, this method automatically schedules the daily notifications
-    /// (lunch at 1 PM, evening at 8 PM) using ScheduleNotificationsUseCase. This ensures
-    /// notifications are set up immediately after the user grants permission.
+    /// Whenever permission is granted (just now, or earlier, including later in Settings), it
+    /// schedules the lunch and evening reminders for the 30 days from `now` with
+    /// ScheduleNotificationsUseCase. Once today is logged, today's are cancelled again with
+    /// CancelNotificationsUseCase, so a reminder the user dismissed by logging doesn't come back.
     ///
     /// Permission denial or errors are handled gracefully - they are logged but do NOT
     /// crash the app. This satisfies NOTIF-03 (graceful degradation requirement).
     ///
-    /// After the request (regardless of result), this method sets the flag
-    /// to prevent future permission requests.
-    ///
     /// - Parameters:
     ///   - flags: Where the "already requested" flag lives. Defaults to `UserDefaults.standard`.
     ///   - notificationService: The service that requests permission and schedules notifications.
+    ///   - repository: Where today's log is looked up.
+    ///   - now: The launch moment the reminder window starts from.
     ///   - logger: Logger for the permission flow.
     @MainActor
-    static func requestIfFirstLaunch(
+    static func setUpOnLaunch(
         flags: MigrationFlagStore = UserDefaults.standard,
         notificationService: NotificationServiceProtocol = NotificationService(),
+        repository: HealthDataRepositoryProtocol,
+        now: Date,
         logger: LoggerProtocol = LoggerFactory.domainLogger(category: "Notifications")
     ) async {
-        // Check if we've already requested permission
-        if flags.isDone(hasRequestedKey) {
-            // Permission already requested in a previous launch, skip
-            return
+        // First launch - request notification permission
+        if !flags.isDone(hasRequestedKey) {
+            let useCase = RequestNotificationPermissionUseCase(
+                notificationService: notificationService,
+                logger: logger
+            )
+            do {
+                let granted = try await useCase.execute()
+                logger.info("Notification permission: \(granted ? "granted" : "denied")")
+            } catch {
+                // Log error but DON'T crash - graceful degradation per NOTIF-03
+                logger.error("Failed to request notification permission: \(error.localizedDescription)")
+            }
+            // Mark as requested regardless of result (granted, denied, or error)
+            // This prevents repeated permission dialogs on subsequent launches
+            flags.markDone(hasRequestedKey)
         }
 
-        // First launch - request notification permission
-        let useCase = RequestNotificationPermissionUseCase(
-            notificationService: notificationService,
-            logger: logger
-        )
+        guard await notificationService.authorizationStatus() == .authorized else { return }
 
         do {
-            let granted = try await useCase.execute()
-            logger.info("Notification permission: \(granted ? "granted" : "denied")")
-
-            // Schedule notifications if permission granted
-            if granted {
-                let scheduleUseCase = ScheduleNotificationsUseCase(
-                    notificationService: notificationService,
-                    logger: logger
-                )
-                try await scheduleUseCase.execute()
-                logger.info("Notifications scheduled successfully")
-            }
+            try await ScheduleNotificationsUseCase(notificationService: notificationService, logger: logger)
+                .execute(now: now)
         } catch {
             // Log error but DON'T crash - graceful degradation per NOTIF-03
-            logger.error("Failed to request notification permission: \(error.localizedDescription)")
+            logger.error("Failed to schedule notifications: \(error.localizedDescription)")
         }
 
-        // Mark as requested regardless of result (granted, denied, or error)
-        // This prevents repeated permission dialogs on subsequent launches
-        flags.markDone(hasRequestedKey)
+        // Checked after scheduling, even a failed one, so a day logged while the window was scheduled is caught too
+        if repository.dayData(for: now) != nil {
+            // Only queues removals, so it never throws in practice
+            try? await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
+                .execute(now: now)
+        }
     }
 }

@@ -179,6 +179,18 @@ struct ScheduleNotificationsUseCaseTests {
         #expect(mockService.scheduleNotificationIdentifiers.count == 60)
     }
 
+    @Test func execute_startsTheWindowAtNow() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: MockLogger())
+
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+
+        let identifiers = mockService.scheduleNotificationIdentifiers
+        #expect(identifiers.first == "lunch-reminder-2024-02-20")
+        #expect(identifiers.last == "evening-reminder-2024-03-20")
+    }
+
     @Test func execute_usesDateSpecificIdentifiers() async throws {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
