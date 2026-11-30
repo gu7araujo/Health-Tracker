@@ -52,6 +52,9 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
     var scheduleNotificationRepeats: [Bool] = []
     var scheduleNotificationDateComponents: [DateComponents] = []
 
+    /// What would be pending in the system: scheduling adds, cancelling removes.
+    var pendingIdentifiers: Set<String> = []
+
     /// Optional error to throw from scheduleNotification (after recording the call)
     var scheduleNotificationError: Error?
 
@@ -103,6 +106,7 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
         scheduleNotificationBodies.append(body)
         scheduleNotificationRepeats.append(repeats)
         scheduleNotificationDateComponents.append(dateComponents)
+        pendingIdentifiers.insert(identifier)
 
         if let error = scheduleNotificationError {
             throw error
@@ -113,6 +117,7 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
         lock.withLock {
             cancelAllNotificationsCalled = true
             cancelAllNotificationsRanOnMainThread = Thread.isMainThread
+            pendingIdentifiers.removeAll()
         }
     }
 
@@ -121,6 +126,7 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
             cancelNotificationsCalled = true
             cancelNotificationsIdentifiers.append(identifiers)
             cancelNotificationsRanOnMainThread = Thread.isMainThread
+            pendingIdentifiers.subtract(identifiers)
         }
         onCancelNotifications?()
     }

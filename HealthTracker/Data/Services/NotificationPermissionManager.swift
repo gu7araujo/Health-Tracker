@@ -43,11 +43,13 @@ actor NotificationPermissionManager {
     /// - Parameters:
     ///   - flags: Where the "already requested" flag lives. Defaults to `UserDefaults.standard`.
     ///   - notificationService: The service that requests permission and schedules notifications.
+    ///   - now: The launch moment the reminder window starts from.
     ///   - logger: Logger for the permission flow.
     @MainActor
     static func requestIfFirstLaunch(
         flags: MigrationFlagStore = UserDefaults.standard,
         notificationService: NotificationServiceProtocol = NotificationService(),
+        now: Date = Date(),
         logger: LoggerProtocol = LoggerFactory.domainLogger(category: "Notifications")
     ) async {
         // Check if we've already requested permission
@@ -72,7 +74,7 @@ actor NotificationPermissionManager {
                     notificationService: notificationService,
                     logger: logger
                 )
-                try await scheduleUseCase.execute()
+                try await scheduleUseCase.execute(now: now)
                 logger.info("Notifications scheduled successfully")
             }
         } catch {

@@ -47,8 +47,9 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
     /// Debug builds use testable times (2-3 minutes from now) for today's notifications.
     /// Release builds use production times (1 PM, 8 PM).
     ///
+    /// - Parameter now: The moment the 30-day window starts from.
     /// - Throws: An error if scheduling fails (e.g., system error)
-    @concurrent func execute() async throws {
+    @concurrent func execute(now: Date = Date()) async throws {
         logger.debug("Scheduling notifications for next 30 days")
 
         // Check authorization (NOTIF-02)
@@ -63,14 +64,14 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
 
         // Schedule 30 days of notifications upfront
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+        let today = calendar.startOfDay(for: now)
 
         let targetDates = (0 ..< 30).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let title = appName ?? String(localized: "app_title")
 
         for targetDate in targetDates {
             let dateString = formatDateForIdentifier(targetDate)
-            let (lunchComponents, eveningComponents) = notificationTiming(for: targetDate)
+            let (lunchComponents, eveningComponents) = notificationTiming(for: targetDate, now: now)
 
             // Schedule lunch notification (NOTIF-05, NOTIF-07)
             try await notificationService.scheduleNotification(
@@ -101,15 +102,16 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
     /// Debug builds return testable times (2-3 minutes from now) for today's notifications.
     /// Future days use production times (1 PM, 8 PM). Release builds use production times for all days.
     ///
-    /// - Parameter date: The target date for the notification
+    /// - Parameters:
+    ///   - date: The target date for the notification
+    ///   - now: The current moment; in debug builds today's reminders fire 2-3 minutes after it
     /// - Returns: Tuple of (lunch, evening) DateComponents with full date (year, month, day, hour, minute)
-    private func notificationTiming(for date: Date) -> (lunch: DateComponents, evening: DateComponents) {
+    private func notificationTiming(for date: Date, now: Date) -> (lunch: DateComponents, evening: DateComponents) {
         let calendar = Calendar.current
 
         #if DEBUG
             // Debug builds: testable times (NOTIF-23)
             // Use provided date with testable hour/minute
-            let now = Date()
             let isToday = calendar.isDate(date, inSameDayAs: now)
 
             if isToday {
