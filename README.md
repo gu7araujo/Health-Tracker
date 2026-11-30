@@ -326,7 +326,7 @@ The artifact is uploaded when `test` fails, or when a test passed on its retry o
 
 The `main` ruleset requires a PR and the `claude-review` and `ci-gate` checks; `ci-gate` stands in for `changes`, `lint` and `test`, so still read a red one before you approve and merge.
 
-**Dependabot** (`.github/dependabot.yml`) opens one grouped PR a month that bumps the GitHub Actions; it runs only the `lint` job. Actions are pinned by commit SHA, with the version in a comment. Review and merge these like any other PR.
+**Dependabot** (`.github/dependabot.yml`) opens one grouped PR a month that bumps the GitHub Actions; it skips the macOS `test` job and `claude-review` (the skipped check passes the ruleset). Actions are pinned by commit SHA, with the version in a comment. No bot reviews these PRs: review the bump yourself before merging.
 
 ## Working with AI agents
 
@@ -341,7 +341,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
 
   A cloud session pushes with a plain `git push`: the pre-push hook skips the gate off macOS, and the session dispatches CI on the branch (`.agents/skills/quality-gate/CLOUD.md`).
 - A Claude Code hook (`.claude/hooks/format-swift.sh`) formats and lints every Swift file an agent edits, so it sees violations immediately. If SwiftFormat or SwiftLint can't run, the hook reports that as an error instead of passing. Another (`swift-bash-edits.sh`) refuses a Bash command that writes a `.swift` file in the checkout, so agents' Swift edits go through the first.
-- Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot (except an event by the `@claude` bot: its push, or its opening or readying the PR, skips `claude-review` and the skipped check passes the ruleset, so review those commits yourself before merging). They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
+- Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot (except an event by the `@claude` bot, such as its push or its opening or readying the PR, or by Dependabot: these skip `claude-review` and the skipped check passes the ruleset, so review those commits yourself before merging). They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
 
 ## Script reference
 
