@@ -72,6 +72,9 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
     /// Called from inside `cancelNotifications`, on whatever thread the caller used.
     var onCancelNotifications: (@Sendable () -> Void)?
 
+    /// Awaited inside `scheduleNotification`, before the request is recorded.
+    var onScheduleNotification: (@Sendable () async -> Void)?
+
     /// The notification use cases call the cancel methods from parallel off-main calls.
     private let lock = NSLock()
 
@@ -100,6 +103,7 @@ final nonisolated class MockNotificationService: NotificationServiceProtocol, @u
         dateComponents: DateComponents,
         repeats: Bool
     ) async throws {
+        await onScheduleNotification?()
         scheduleNotificationCalled = true
         scheduleNotificationIdentifiers.append(identifier)
         scheduleNotificationTitles.append(title)
