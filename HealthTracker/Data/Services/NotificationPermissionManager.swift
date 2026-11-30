@@ -32,8 +32,8 @@ actor NotificationPermissionManager {
     ///
     /// Whenever permission is granted (just now, or earlier, including later in Settings), it
     /// schedules the lunch and evening reminders for the 30 days from `now` with
-    /// ScheduleNotificationsUseCase. Today's reminders are left out once today is logged, so a
-    /// reminder the user dismissed by logging doesn't come back.
+    /// ScheduleNotificationsUseCase. Once today is logged, today's are cancelled again with
+    /// CancelNotificationsUseCase, so a reminder the user dismissed by logging doesn't come back.
     ///
     /// Permission denial or errors are handled gracefully - they are logged but do NOT
     /// crash the app. This satisfies NOTIF-03 (graceful degradation requirement).
@@ -70,13 +70,16 @@ actor NotificationPermissionManager {
             flags.markDone(hasRequestedKey)
         }
 
-        // Schedules the window from now; the use case skips it without permission
-        let scheduleUseCase = ScheduleNotificationsUseCase(
-            notificationService: notificationService,
-            logger: logger
-        )
+        guard await notificationService.authorizationStatus() == .authorized else { return }
+
         do {
-            try await scheduleUseCase.execute(now: now, skippingToday: repository.dayData(for: now) != nil)
+            try await ScheduleNotificationsUseCase(notificationService: notificationService, logger: logger)
+                .execute(now: now)
+            // Checked after scheduling, so a day logged while the window was scheduled is caught too
+            if repository.dayData(for: now) != nil {
+                try await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
+                    .execute(now: now)
+            }
         } catch {
             // Log error but DON'T crash - graceful degradation per NOTIF-03
             logger.error("Failed to schedule notifications: \(error.localizedDescription)")

@@ -47,11 +47,9 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
     /// Debug builds use testable times (2-3 minutes from now) for today's notifications.
     /// Release builds use production times (1 PM, 8 PM).
     ///
-    /// - Parameters:
-    ///   - now: The moment the 30-day window starts from.
-    ///   - skippingToday: Leaves today's two reminders out, for a day the user has already logged.
+    /// - Parameter now: The moment the 30-day window starts from.
     /// - Throws: An error if scheduling fails (e.g., system error)
-    @concurrent func execute(now: Date = Date(), skippingToday: Bool = false) async throws {
+    @concurrent func execute(now: Date = Date()) async throws {
         logger.debug("Scheduling notifications for next 30 days")
 
         // Check authorization (NOTIF-02)
@@ -68,8 +66,7 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
 
-        let firstDay = skippingToday ? 1 : 0
-        let targetDates = (firstDay ..< 30).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let targetDates = (0 ..< 30).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let title = appName ?? String(localized: "app_title")
 
         for targetDate in targetDates {
