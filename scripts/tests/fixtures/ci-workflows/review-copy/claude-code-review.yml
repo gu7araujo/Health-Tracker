@@ -1,7 +1,7 @@
 # Must fail: the CLAUDE.md copies are made after the review has run.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
     steps:
       - name: PR files for the review
         shell: bash

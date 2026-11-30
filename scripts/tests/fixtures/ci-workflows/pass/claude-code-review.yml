@@ -1,11 +1,11 @@
-# Must pass: the review skips draft and fork PRs and the claude[bot] actor, grants only the
-# inline-comment tool, denies the plugin's gh commands that take --jq or --repo, loads no in-repo
-# settings, writes the PR files and copies the AGENTS.md rules to CLAUDE.md first, names the root
-# rules, asks for every step and points at the PR files in its prompt, and prints the review's
-# outcome, with background tasks off.
+# Must pass: the review skips draft and fork PRs and the claude[bot] and dependabot[bot] actors,
+# grants only the inline-comment tool, denies the plugin's gh commands that take --jq or --repo,
+# loads no in-repo settings, writes the PR files and copies the AGENTS.md rules to CLAUDE.md first,
+# names the root rules, asks for every step and points at the PR files in its prompt, and prints
+# the review's outcome, with background tasks off.
 jobs:
   claude-review:
-    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
     steps:
       - name: PR files for the review
         shell: bash

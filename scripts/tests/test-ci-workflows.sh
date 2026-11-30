@@ -5,9 +5,9 @@
 # wiring, the test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci
 # test-step parity, the results upload on a red or retried run, the weekly failure and retry issue,
 # the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
-# skips (draft, fork, claude[bot]), its one granted tool, the gh commands it denies, its
-# claude_args' --setting-sources user, its PR files step, CLAUDE.md copies, prompt and outcome step,
-# and the @claude job's owner check and checkout credentials.
+# skips (draft, fork, claude[bot], dependabot[bot]), its one granted tool, the gh commands it
+# denies, its claude_args' --setting-sources user, its PR files step, CLAUDE.md copies, prompt and
+# outcome step, and the @claude job's owner check and checkout credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -219,10 +219,11 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
   fail "ci.yml: the Simulator runtime step must run only when MODE is --full (if: env.MODE == '--full')"
 
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
-# The @claude bot's events skip it: the action refuses a bot actor without allowed_bots (#126).
-grep -qxF "    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'" \
+# The @claude bot's and Dependabot's events skip it: the action refuses a bot actor without
+# allowed_bots (#126, #174).
+grep -qxF "    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" \
   "$WORKFLOWS/claude-code-review.yml" ||
-  fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] actor"
+  fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -459,7 +460,9 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the job must"
   must "FAIL: claude.yml: the job must"
   fixture review-bot 1
-  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] actor"
+  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-dependabot 1
+  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
