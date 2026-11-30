@@ -23,7 +23,9 @@ An instruction costs context every time it loads, so it belongs in the **home** 
 
 Drop it when the model already does it by default, or when one command or one file answers it (`scripts/quality --help`, a config file, the directory layout). Keep what an agent cannot find by looking: the unwritten convention, the reason behind a choice, the gotcha.
 
-**Done when:** you can name the mistake an agent makes without this instruction.
+Write what stays true across releases and machines. State the rule and point to the file that lists its current members (`.swiftlint.yml`, `scripts/tool-versions.env`, `Migration/DataMigration.swift`) rather than copying today's intents, views, migrations, helpers or file counts; say "the deployment target" or "the SDK's version" rather than a version number; give the mechanism behind a gotcha rather than its incident (an issue number, a date, a run's timing, one Mac's timezone). A fact true only of this branch, session or project status goes in the PR or an issue (`issue-tracking` skill).
+
+**Done when:** you can name the mistake an agent makes without this instruction, and the instruction names nothing that the next release, feature or machine would make false.
 
 ## 2. Prefer enforcement to prose
 
