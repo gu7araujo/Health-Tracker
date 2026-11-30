@@ -37,7 +37,7 @@ The criteria are guides. Weigh them by context: a health or trust screen takes p
 - **State facts a rule can back.** A reason string must match the condition in `Domain` that triggers it ("a large meal or 3+ medium meals", not "multiple large/medium meals").
 - **Keep scales on one axis.** "Good / Neutral / Bad" stays evaluative; one emotion ("Sad") in that list breaks it.
 - **No gendered forms in pt-BR** ("Satisfeito(a)" reads badly aloud): use the noun ("Satisfação"). Check that adjectives agree with the noun they modify ("Porção … Pequena").
-- **Sentence case** in pt-BR. English title case exists today in intent titles, Apple's Shortcuts convention.
+- **Sentence case** in pt-BR. English intent titles take title case, Apple's Shortcuts convention.
 - **Test it in a sentence** ("Log a meal in Clune", "Nothing logged yet") before keeping it.
 
 ## 4. Vocabulary

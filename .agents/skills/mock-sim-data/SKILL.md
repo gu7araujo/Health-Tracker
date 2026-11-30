@@ -59,7 +59,7 @@ Enum raw values (source of truth: `HealthTracker/Domain/Entities/{Meal,Workout,M
 - `satisfaction`: 0 = 30% · 1 = 50% · 2 = 80% · 3 = 100%
 - `intensity`: 0 low · 1 medium · 2 high
 
-`date` decodes via Swift's default `.deferredToDate`. Store each day at **local noon** (on the UTC-3 host, 15:00 UTC — e.g. `2026-07-22` → `806425200.0`) so it lands on the intended calendar day regardless of timezone; days are matched by `Calendar.current.isDate(_:inSameDayAs:)`. A day with zero categories is dropped on load (`RecordedDayData.init?`), so give every day ≥1 category.
+`date` decodes via Swift's default `.deferredToDate`. Store each day at **local noon** in the simulator's timezone (convert to UTC before computing the CFAbsoluteTime) so it lands on the intended calendar day regardless of timezone; days are matched by `Calendar.current.isDate(_:inSameDayAs:)`. A day with zero categories is dropped on load (`RecordedDayData.init?`), so give every day ≥1 category.
 
 ## Status and ring reference
 
