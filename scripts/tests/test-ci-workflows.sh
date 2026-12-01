@@ -7,8 +7,9 @@
 # the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
 # pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every one of
 # its jobs, its one granted tool, the gh commands it denies, its claude_args' --setting-sources
-# user, its PR files step, CLAUDE.md copies, prompt and outcome step, and the @claude job's owner
-# check and checkout credentials.
+# user, its PR files step, CLAUDE.md copies, prompt and outcome step, read from the review job's
+# parsed steps, no other step running the action, and the @claude job's owner check and checkout
+# credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -237,6 +238,125 @@ ruby -ryaml -e '
   exit(doc.fetch(true) { doc["on"] }.then { |on| on.is_a?(Hash) ? on.keys : Array(on) } == ["pull_request"])
 ' "$WORKFLOWS/claude-code-review.yml" ||
   fail "claude-code-review.yml: the workflow's only trigger must be pull_request (pull_request_target would hand secrets to fork PRs)"
+# The claude-review job's steps are read from the parse tree, not from lines: a line search would
+# also take another job's steps, a copy of them in a block scalar or a job-level key after steps:,
+# and miss a quoted step name or a bare - step (#185, #192). A key repeated anywhere in the file,
+# which a line search reads one way and YAML another, leaves no steps. Each step checked below is the
+# job's only step of that name, so a decoy of the same name cannot stand in for it (#192).
+# The plugin checks CLAUDE.md files only, and only those on a changed file's path; the repo keeps its
+# rules in AGENTS.md: right before the review, a step copies each nested AGENTS.md to a CLAUDE.md
+# beside it, and scripts/AGENTS.md into .github/ and .githooks/, which it also governs. Copies, since
+# Glob and Grep skip symlinks; nested only, since the action resets the root CLAUDE.md to the base
+# branch's (none), so the prompt names the root AGENTS.md instead. Exactly this step: shell: bash sets
+# pipefail, so a failing git ls-files fails the step, and no if: or continue-on-error can skip it.
+COPY_STEP="$(
+  cat <<'EOF'
+name: CLAUDE.md for the review
+shell: bash
+run: |
+  git ls-files -z '*/AGENTS.md' | while IFS= read -r -d '' f; do cp "$f" "${f%AGENTS.md}CLAUDE.md"; done
+  cp scripts/AGENTS.md .github/CLAUDE.md
+  cp scripts/AGENTS.md .githooks/CLAUDE.md
+EOF
+)"
+# The agents read the PR from files, since the gh commands that print it are denied: a step before
+# the review writes them with the job's token. Exactly this step, as for the copy step.
+PR_STEP="$(
+  cat <<'EOF'
+name: PR files for the review
+shell: bash
+env:
+  GH_TOKEN: ${{ github.token }}
+  PR: ${{ github.event.pull_request.number }}
+run: |
+  mkdir .review
+  gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" >.review/pr.diff
+  gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,state,isDraft,comments,reviews,headRefOid >.review/pr.json
+EOF
+)"
+# The action logs a run's counts but hides the model's closing text, so a run that stopped early
+# looked like one that passed (#62): right after the review, a step prints the result message's turn
+# count, denial count, denied tools and closing text, and nothing else from the run (tool results can
+# hold secrets on this public repo).
+OUTCOME_STEP="$(
+  cat <<'EOF'
+name: Review outcome
+if: always() && steps.claude-review.outputs.execution_file != ''
+shell: bash
+env:
+  EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
+run: jq -r '.[] | select(.type == "result") | (.permission_denials // []) as $d | "turns=\(.num_turns) denials=\($d | length)", ($d | map(.tool_name + if .tool_name == "Bash" then "(\((.tool_input.command? | strings) // "" | [splits("\\s+") | select(length > 0)] | until(length == 0 or (.[0] | test("=") | not); .[1:]) | .[:((map(test("^[a-z][a-z0-9-]*$")) | indices(false)[0]) // length)] | .[:3] | join(" ")))" else "" end) | unique | select(length > 0) | "denied=\(join(","))"), (.result // "")' "$EXECUTION_FILE"
+EOF
+)"
+# The plugin's step 1 stops on a PR it judges trivial or automated, every PR here is written with
+# Claude Code, and on a small diff the model skips step 4's agents: the prompt asks for every step,
+# and an early stop it still makes posts its reason (#62).
+read -r REVIEW_PROMPT <<'EOF'
+/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }} Rules: the root AGENTS.md stands in for the root CLAUDE.md, which the action resets, and HealthTrackerUITests/CLAUDE.md also covers HealthTrackerIntentsUITests/. Run every step on every open PR, with the four agents of step 4 whatever the diff size: this workflow already excludes drafts and forks, and a PR written with Claude Code still needs the review. Stop early only when the PR is closed or Claude has already commented on it. If you stop before step 4 for any other reason, post a comment with gh pr comment that says why. The diff is in .review/pr.diff, and the title, body, state, draft flag (isDraft), comments, reviews and head commit SHA (headRefOid) are in .review/pr.json: tell each agent to read those files, since gh pr diff and gh pr view are denied.
+EOF
+# One parse prints, NUL-separated: whether the copy step sits right before the review, the PR files
+# step before it, and the outcome step right after it (id: claude-review); whether the review step has
+# background tasks off and the prompt above; whether no other step or job in the file runs the action,
+# whose claude_args would go unchecked (#189); then the review's claude_args and the outcome step's run.
+# The action reads only the session's first result, and the review ran its agents in the background:
+# the session ended at "I'll wait for their results" with nothing reviewed (#62, PR #107's run). The
+# review step disables background tasks, so every agent runs and returns within the one result: only
+# the step's env: reaches the process, and an unknown with: input is ignored.
+{
+  IFS= read -r -d '' copy_ok
+  IFS= read -r -d '' pr_ok
+  IFS= read -r -d '' outcome_ok
+  IFS= read -r -d '' background_ok
+  IFS= read -r -d '' prompt_ok
+  IFS= read -r -d '' action_ok
+  IFS= read -r -d '' review_args
+  IFS= read -r -d '' outcome_run
+} < <(ruby -ryaml -e '
+  src = File.read(ARGV[0])
+  copy, pr, outcome = ARGV[1, 3].map { |s| YAML.safe_load(s) }
+  repeats = lambda do |node|
+    keys = node.is_a?(Psych::Nodes::Mapping) ? node.children.each_slice(2).map { |k, _| k.respond_to?(:value) ? k.value : k } : []
+    keys.uniq.size < keys.size || Array(node.children).any?(&repeats)
+  end
+  tree = Psych.parse(src) # false for a file with no document
+  doc = YAML.safe_load(src, aliases: true) if tree && !repeats.(tree)
+  dig = ->(node, *keys) { keys.reduce(node) { |n, k| n[k] if n.is_a?(Hash) } }
+  jobs = dig.(doc, "jobs")
+  jobs = {} unless jobs.is_a?(Hash)
+  steps = dig.(jobs, "claude-review", "steps")
+  steps = steps.is_a?(Array) ? steps.grep(Hash) : []
+  only = ->(name) { (found = steps.select { |s| s["name"] == name }).size == 1 ? found[0] : nil }
+  at = ->(step) { steps.index { |s| s.equal?(step) } }
+  review = only.("Run Claude Code Review")
+  i = at.(review)
+  before = steps[i - 1] if i&.positive?
+  after = steps[i + 1] if i
+  pr_at = at.(only.(pr["name"]))
+  runs_action = ->(node) { node["uses"].to_s.downcase.include?("anthropics/claude-code-action") }
+  actions = jobs.values.grep(Hash).flat_map { |j| [j, *Array(j["steps"]).grep(Hash)] }.select(&runs_action)
+  print [
+    !before.nil? && before.equal?(only.(copy["name"])) && before == copy,
+    !i.nil? && !pr_at.nil? && pr_at < i && steps[pr_at] == pr,
+    dig.(review, "id") == "claude-review" && !after.nil? && after.equal?(only.(outcome["name"])) && after == outcome,
+    dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
+    dig.(review, "with", "prompt") == ARGV[4],
+    actions.all? { |a| a.equal?(review) },
+    dig.(review, "with", "claude_args").to_s,
+    (after["run"].to_s if after && after["name"] == outcome["name"]).to_s,
+  ].map { |v| "#{v}\0" }.join
+' "$WORKFLOWS/claude-code-review.yml" "$COPY_STEP"$'\n' "$PR_STEP"$'\n' "$OUTCOME_STEP" "$REVIEW_PROMPT")
+[ "$copy_ok" = true ] ||
+  fail "claude-code-review.yml: a 'CLAUDE.md for the review' step must copy each nested AGENTS.md to CLAUDE.md right before the review"
+[ "$pr_ok" = true ] ||
+  fail "claude-code-review.yml: a 'PR files for the review' step before the review must write .review/pr.diff and .review/pr.json"
+[ "$outcome_ok" = true ] ||
+  fail "claude-code-review.yml: a 'Review outcome' step right after the review (id: claude-review) must print only the result's turns, denials, denied tools and text"
+[ "$background_ok" = true ] ||
+  fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
+[ "$prompt_ok" = true ] ||
+  fail "claude-code-review.yml: the review prompt must name the root AGENTS.md and the UI test rules' reach, ask for every step on every open PR, and point at the .review files"
+[ "$action_ok" = true ] ||
+  fail "claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -244,9 +364,9 @@ ruby -ryaml -e '
 # denies them, and a step writes the PR's diff, title, body and comments into the checkout (#62).
 # --setting-sources user keeps the repo's .claude/settings.json allowlist out of the review (#90): the
 # action loads every source by default, and that allowlist runs PR-branch scripts with the tokens set.
-allowed="$(sed -nE "s/^ *claude_args: '(--setting-sources user )?--allowedTools \"([^\"]*)\"( --disallowedTools \"[^\"]*\")?' *\$/\2/p" "$WORKFLOWS/claude-code-review.yml" | tr ',' '\n')"
-denied="$(sed -nE "s/^ *claude_args: '.* --disallowedTools \"([^\"]*)\"' *\$/\1/p" "$WORKFLOWS/claude-code-review.yml" | tr ',' '\n')"
-grep -qE "^ *claude_args: '--setting-sources user " "$WORKFLOWS/claude-code-review.yml" ||
+allowed="$(sed -nE 's/^(--setting-sources user )?--allowedTools "([^"]*)"( --disallowedTools "[^"]*")?$/\2/p' <<<"$review_args" | tr ',' '\n')"
+denied="$(sed -nE 's/^.* --disallowedTools "([^"]*)"$/\1/p' <<<"$review_args" | tr ',' '\n')"
+[[ "$review_args" == '--setting-sources user '* ]] ||
   fail "claude-code-review.yml: claude_args needs --setting-sources user, so the review loads no in-repo settings"
 if [ -z "$allowed" ]; then
   fail "claude-code-review.yml: claude_args needs an --allowedTools list"
@@ -260,100 +380,12 @@ else
       fail "claude-code-review.yml: --disallowedTools must deny $tool: --jq reads the runner's environment, --repo reaches any host"
   done
 fi
-# The plugin checks CLAUDE.md files only, and only those on a changed file's path; the repo keeps its
-# rules in AGENTS.md: right before the review, a step copies each nested AGENTS.md to a CLAUDE.md
-# beside it, and scripts/AGENTS.md into .github/ and .githooks/, which it also governs. Copies, since
-# Glob and Grep skip symlinks; nested only, since the action resets the root CLAUDE.md to the base
-# branch's (none), so the prompt names the root AGENTS.md instead. Exactly these step lines: shell:
-# bash sets pipefail, so a failing git ls-files fails the step, and no if: or continue-on-error can
-# skip it.
-COPY_STEP="$(
-  cat <<'EOF'
-shell: bash
-run: |
-git ls-files -z '*/AGENTS.md' | while IFS= read -r -d '' f; do cp "$f" "${f%AGENTS.md}CLAUDE.md"; done
-cp scripts/AGENTS.md .github/CLAUDE.md
-cp scripts/AGENTS.md .githooks/CLAUDE.md
-EOF
-)"
-# The claude-review job's own lines, located through the parse tree: a line-based search would also
-# take another job's steps, or a copy of the job inside a block scalar (#185). A duplicate key finds
-# nothing, and so does a line break other than \n, which libyaml counts and readlines does not.
-# The step searches below match steps and their keys at the job's step indentation only, so a
-# step's own block scalars can neither start nor end one (a job-level key after steps: still can: #192).
-review_job="$(ruby -e '
-  require "psych"
-  src = File.read(ARGV[0], encoding: "UTF-8").scrub
-  exit if src.match?(/[\r\u0085\u2028\u2029]/)
-  pair = lambda do |map, key|
-    found = map.is_a?(Psych::Nodes::Mapping) ? map.children.each_slice(2).select { |k, _| k.respond_to?(:value) && k.value == key } : []
-    found.first if found.size == 1
-  end
-  _, jobs = pair.((Psych.parse(src) || nil)&.root, "jobs")
-  key, job = pair.(jobs, "claude-review")
-  print src.lines[key.start_line + 1...job.end_line].join if job
-' "$WORKFLOWS/claude-code-review.yml")"
-review_steps="$(awk '/^    steps:/ { found = 1; next } found' <<<"$review_job")"
-before_review="$(awk '/^      - name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
-copy="$(awk '/^      - name: CLAUDE.md for the review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
-# Blank and comment lines up to the next step are not part of the step's body.
-[[ "$before_review" =~ ^\ *-\ name:\ CLAUDE.md\ for\ the\ review\ *$ ]] &&
-  [ "$(sed 's/^ *//; s/ *$//' <<<"$copy" | grep -vE '^(#|$)')" = "$COPY_STEP" ] ||
-  fail "claude-code-review.yml: a 'CLAUDE.md for the review' step must copy each nested AGENTS.md to CLAUDE.md right before the review"
-# The agents read the PR from files, since the gh commands that print it are denied: a step before
-# the review writes them with the job's token. Exactly these step lines, as for the copy step.
-PR_STEP="$(
-  cat <<'EOF'
-shell: bash
-env:
-GH_TOKEN: ${{ github.token }}
-PR: ${{ github.event.pull_request.number }}
-run: |
-mkdir .review
-gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" >.review/pr.diff
-gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,state,isDraft,comments,reviews,headRefOid >.review/pr.json
-EOF
-)"
-pr_files="$(awk '/^      - name: PR files for the review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
-pr_step_before_review="$(awk '/^      - name: PR files for the review *$/ { found = 1 } /^      - name: Run Claude Code Review *$/ { print found + 0; exit }' <<<"$review_steps")"
-[ "$pr_step_before_review" = 1 ] &&
-  [ "$(sed 's/^ *//; s/ *$//' <<<"$pr_files" | grep -vE '^(#|$)')" = "$PR_STEP" ] ||
-  fail "claude-code-review.yml: a 'PR files for the review' step before the review must write .review/pr.diff and .review/pr.json"
-# The plugin's step 1 stops on a PR it judges trivial or automated, every PR here is written with
-# Claude Code, and on a small diff the model skips step 4's agents: the prompt asks for every step,
-# and an early stop it still makes posts its reason (#62).
-read -r REVIEW_PROMPT <<'EOF'
-prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }} Rules: the root AGENTS.md stands in for the root CLAUDE.md, which the action resets, and HealthTrackerUITests/CLAUDE.md also covers HealthTrackerIntentsUITests/. Run every step on every open PR, with the four agents of step 4 whatever the diff size: this workflow already excludes drafts and forks, and a PR written with Claude Code still needs the review. Stop early only when the PR is closed or Claude has already commented on it. If you stop before step 4 for any other reason, post a comment with gh pr comment that says why. The diff is in .review/pr.diff, and the title, body, state, draft flag (isDraft), comments, reviews and head commit SHA (headRefOid) are in .review/pr.json: tell each agent to read those files, since gh pr diff and gh pr view are denied.'
-EOF
-grep -qxF -- "$REVIEW_PROMPT" <<<"$(sed 's/^ *//; s/ *$//' "$WORKFLOWS/claude-code-review.yml")" ||
-  fail "claude-code-review.yml: the review prompt must name the root AGENTS.md and the UI test rules' reach, ask for every step on every open PR, and point at the .review files"
-# The action logs a run's counts but hides the model's closing text, so a run that stopped early
-# looked like one that passed (#62): right after the review, a step prints the result message's turn
-# count, denial count, denied tools and closing text, and nothing else from the run (tool results can
-# hold secrets on this public repo).
-OUTCOME_STEP="$(
-  cat <<'EOF'
-if: always() && steps.claude-review.outputs.execution_file != ''
-shell: bash
-env:
-EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
-run: jq -r '.[] | select(.type == "result") | (.permission_denials // []) as $d | "turns=\(.num_turns) denials=\($d | length)", ($d | map(.tool_name + if .tool_name == "Bash" then "(\((.tool_input.command? | strings) // "" | [splits("\\s+") | select(length > 0)] | until(length == 0 or (.[0] | test("=") | not); .[1:]) | .[:((map(test("^[a-z][a-z0-9-]*$")) | indices(false)[0]) // length)] | .[:3] | join(" ")))" else "" end) | unique | select(length > 0) | "denied=\(join(","))"), (.result // "")' "$EXECUTION_FILE"
-EOF
-)"
-review="$(awk '/^      - name: Run Claude Code Review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
-after_review="$(awk '/^      - / { if (prev ~ /^ *- name: Run Claude Code Review *$/) { print; exit } prev = $0 }' <<<"$review_steps")"
-outcome="$(awk '/^      - name: Review outcome *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
-grep -qE '^        id: claude-review *$' <<<"$review" &&
-  [[ "$after_review" =~ ^\ *-\ name:\ Review\ outcome\ *$ ]] &&
-  [ "$(sed 's/^ *//; s/ *$//' <<<"$outcome" | grep -vE '^(#|$)')" = "$OUTCOME_STEP" ] ||
-  fail "claude-code-review.yml: a 'Review outcome' step right after the review (id: claude-review) must print only the result's turns, denials, denied tools and text"
-# The step's command, run on an execution file shaped like the action's (raw SDK messages, whose
+# The outcome step's command, run on an execution file shaped like the action's (raw SDK messages, whose
 # result carries a permission_denials array), prints the counts, the denied tools and the closing
 # text. The count alone left #112's and #118's denials unexplained (#62): each denied tool prints
 # once, a Bash one with up to three leading words of its command that look like a command or
 # subcommand name: env assignments are skipped, and the first path, flag, token or $variable ends it.
 # A non-string command prints as Bash() instead of failing the step before the closing text.
-outcome_run="$(sed -nE 's/^ *run: //p' <<<"$outcome")"
 sample="$(mktemp)"
 printf '%s' '[{"type":"system"},{"type":"result","num_turns":3,"permission_denials":[{"tool_name":"Read","tool_input":{"file_path":"/etc/hosts"}},{"tool_name":"Bash","tool_input":{"command":"TOKEN=x gh pr\nview 118"}},{"tool_name":"Bash","tool_input":{"command":"echo ghp_abc0123 | gh auth login"}},{"tool_name":"Bash","tool_input":{"command":"curl -u admin:hunter2 https://x"}},{"tool_name":"Bash","tool_input":{"command":"gh api $X"}},{"tool_name":"Bash","tool_input":{"command":5}},{"tool_name":"Read"}],"result":"Stopped: closed."}]' >"$sample"
 [ -z "$outcome_run" ] || [ "$(EXECUTION_FILE="$sample" bash -c "$outcome_run" 2>&1)" = $'turns=3 denials=7\ndenied=Bash(),Bash(curl),Bash(echo),Bash(gh api),Bash(gh pr view),Read\nStopped: closed.' ] ||
@@ -367,16 +399,6 @@ printf '%s' '[{"type":"result","subtype":"success","is_error":true,"num_turns":1
 [ -z "$outcome_run" ] || [ "$(EXECUTION_FILE="$sample" bash -c "$outcome_run" 2>&1)" = $'turns=1 denials=0\nInvalid API key' ] ||
   fail "claude-code-review.yml: the 'Review outcome' step must print a failed run's error text"
 rm -f "$sample"
-# The action reads only the session's first result, and the review ran its agents in the background:
-# the session ended at "I'll wait for their results" with nothing reviewed (#62, PR #107's run). The
-# review step disables background tasks, so every agent runs and returns within the one result. Parsed,
-# not grepped: only the step's env: reaches the process, and an unknown with: input is ignored.
-ruby -ryaml -e '
-  steps = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude-review", "steps") || []
-  step = steps.find { |s| s["name"] == "Run Claude Code Review" }
-  exit(!step.nil? && (step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
-' "$WORKFLOWS/claude-code-review.yml" ||
-  fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 
 # The public repo's @claude job spends the owner's token: it answers only the owner. Parsed, so the
 # owner clause must open the claude job's own if:, not any line in the file, and its group must close
@@ -400,7 +422,7 @@ ruby -ryaml -e '
 ruby -ryaml -e '
   steps = %w[jobs claude steps].reduce(YAML.safe_load(File.read(ARGV[0]), aliases: true)) { |node, k| node[k] if node.is_a?(Hash) }
   steps = [] unless steps.is_a?(Array)
-  checkouts = steps.select { |s| s["uses"].to_s.start_with?("actions/checkout@") }
+  checkouts = steps.grep(Hash).select { |s| s["uses"].to_s.downcase.start_with?("actions/checkout@") }
   exit(!checkouts.empty? && checkouts.all? { |s| (s["with"] || {})["persist-credentials"].to_s == "false" })
 ' "$WORKFLOWS/claude.yml" ||
   fail "claude.yml: the claude job needs a checkout, each with persist-credentials: false, or pushes run as github-actions[bot]"
@@ -512,16 +534,19 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-decoy 1
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  fixture review-second-job 1
+  fixture review-second-job 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
   fixture review-reusable 1
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  fixture review-renamed 5
+  fixture review-renamed 8
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
   must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   must "FAIL: claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
+  must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
+  must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
   no_crash
   fixture review-empty 9
   no_crash
@@ -537,11 +562,15 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   no_crash
-  for dir in review-steps-decoy review-steps-scalar review-steps-linebreak review-steps-duplicate; do
-    fixture "$dir" 3
+  # A decoy holding the right steps also holds the right prompt and claude_args, so those fail too
+  # (#189); a repeated key also leaves no background setting.
+  for dir in review-steps-decoy review-steps-scalar review-steps-linebreak review-steps-duplicate review-steps-duplicate-key; do
+    case "$dir" in *duplicate*) fixture "$dir" 7 ;; *) fixture "$dir" 6 ;; esac
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
     must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+    must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
+    must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
     no_crash
   done
   fixture review-steps-nested 1
@@ -558,6 +587,27 @@ if [ $# -eq 0 ]; then
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     no_crash
   done
+  fixture review-steps-key-after 3
+  must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+  must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  # The step right after the review is named Review outcome, so its cat run fails the three runs too.
+  fixture review-steps-repeated 5
+  must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  must "FAIL: claude-code-review.yml: the 'Review outcome' step must print 'turns=N denials=N'"
+  fixture review-steps-bare-dash 1
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  fixture review-action-decoy 1
+  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  fixture review-with-decoy 3
+  must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
+  must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
+  must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
+  fixture claude-checkout-case 1
+  must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
+  fixture claude-checkout-scalar 0
+  no_crash
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
