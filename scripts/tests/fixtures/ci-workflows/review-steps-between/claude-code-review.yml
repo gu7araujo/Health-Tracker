@@ -1,5 +1,5 @@
-# Must fail: a nested copy of the review step's name inside the copy step's run: block hides a step
-# that deletes the copies before the real review (#185).
+# Must fail: a nested copy of the review step's name inside the copy step's run: block, then a
+# step that deletes the copies before the real review; the copy step's body check catches it (#185).
 on:
   pull_request:
 jobs:

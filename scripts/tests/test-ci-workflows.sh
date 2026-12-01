@@ -279,8 +279,8 @@ EOF
 # The claude-review job's own lines, located through the parse tree: a line-based search would also
 # take another job's steps, or a copy of the job inside a block scalar (#185). A duplicate key finds
 # nothing, and so does a line break other than \n, which libyaml counts and readlines does not.
-# The step searches below match steps at the job's step indentation only, so a step's block scalar
-# can neither start nor end one.
+# The step searches below match steps and their keys at the job's step indentation only, so a
+# step's own block scalars can neither start nor end one (a job-level key after steps: still can: #192).
 review_job="$(ruby -e '
   require "psych"
   src = File.read(ARGV[0], encoding: "UTF-8").scrub
@@ -343,7 +343,7 @@ EOF
 review="$(awk '/^      - name: Run Claude Code Review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
 after_review="$(awk '/^      - / { if (prev ~ /^ *- name: Run Claude Code Review *$/) { print; exit } prev = $0 }' <<<"$review_steps")"
 outcome="$(awk '/^      - name: Review outcome *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
-grep -qE '^ *id: claude-review *$' <<<"$review" &&
+grep -qE '^        id: claude-review *$' <<<"$review" &&
   [[ "$after_review" =~ ^\ *-\ name:\ Review\ outcome\ *$ ]] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$outcome" | grep -vE '^(#|$)')" = "$OUTCOME_STEP" ] ||
   fail "claude-code-review.yml: a 'Review outcome' step right after the review (id: claude-review) must print only the result's turns, denials, denied tools and text"
@@ -549,6 +549,9 @@ if [ $# -eq 0 ]; then
   no_crash
   fixture review-steps-after 1
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  no_crash
+  fixture review-steps-id 1
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review (id: claude-review)"
   no_crash
   for dir in review-steps-between review-steps-cut; do
     fixture "$dir" 1
