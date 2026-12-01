@@ -1,4 +1,6 @@
 # Must fail: background tasks stay on, so the session ends while the review's agents still run.
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

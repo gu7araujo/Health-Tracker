@@ -3,7 +3,14 @@
 # loads no in-repo settings, writes the PR files and copies the AGENTS.md rules to CLAUDE.md first,
 # names the root rules, asks for every step and points at the PR files in its prompt, and prints
 # the review's outcome, with background tasks off.
+# It runs on pull_request only, and a second job is allowed when it carries the same guard.
+on:
+  pull_request:
 jobs:
+  guarded:
+    if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
     steps:

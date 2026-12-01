@@ -1,5 +1,7 @@
 # Must fail: the review skips draft and fork PRs and the @claude bot's events but still runs on
 # Dependabot's, which claude-code-action refuses without allowed_bots (#174).
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]'

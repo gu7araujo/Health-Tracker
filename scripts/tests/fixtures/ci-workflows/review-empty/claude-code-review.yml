@@ -1,0 +1,1 @@
+# Must fail: an empty review workflow fails every review check without crashing one (#184).

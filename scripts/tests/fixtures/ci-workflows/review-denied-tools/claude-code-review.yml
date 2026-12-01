@@ -1,4 +1,6 @@
 # Must fail: the outcome step prints the denial count but not which tools were denied (#62).
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

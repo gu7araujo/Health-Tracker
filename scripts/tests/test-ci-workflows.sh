@@ -5,9 +5,10 @@
 # wiring, the test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci
 # test-step parity, the results upload on a red or retried run, the weekly failure and retry issue,
 # the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
-# skips (draft, fork, claude[bot], dependabot[bot]), its one granted tool, the gh commands it
-# denies, its claude_args' --setting-sources user, its PR files step, CLAUDE.md copies, prompt and
-# outcome step, and the @claude job's owner check and checkout credentials.
+# pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every one of
+# its jobs, its one granted tool, the gh commands it denies, its claude_args' --setting-sources
+# user, its PR files step, CLAUDE.md copies, prompt and outcome step, and the @claude job's owner
+# check and checkout credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -220,12 +221,22 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
 
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
 # The @claude bot's and Dependabot's events skip it: the action refuses a bot actor without
-# allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one (#175).
+# allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one
+# (#175), and every other job in the file needs it too: one could run the action or the secret by
+# another spelling (#184).
 ruby -ryaml -e '
-  exit(YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude-review", "if") == ARGV[1])
+  jobs = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {})["jobs"] || {}
+  exit(jobs.key?("claude-review") && jobs.values.all? { |j| j.is_a?(Hash) && j["if"] == ARGV[1] })
 ' "$WORKFLOWS/claude-code-review.yml" \
   "github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" ||
-  fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fail "claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+# pull_request_target would hand the review's secrets to fork PRs, with only the if: between them and
+# the fork (#184). YAML 1.1 reads the bare on: key as true.
+ruby -ryaml -e '
+  doc = YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}
+  exit(doc.fetch(true) { doc["on"] }.then { |on| on.is_a?(Hash) ? on.keys : Array(on) } == ["pull_request"])
+' "$WORKFLOWS/claude-code-review.yml" ||
+  fail "claude-code-review.yml: the workflow's only trigger must be pull_request (pull_request_target would hand secrets to fork PRs)"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -344,8 +355,9 @@ rm -f "$sample"
 # review step disables background tasks, so every agent runs and returns within the one result. Parsed,
 # not grepped: only the step's env: reaches the process, and an unknown with: input is ignored.
 ruby -ryaml -e '
-  step = YAML.safe_load(File.read(ARGV[0]), aliases: true)["jobs"]["claude-review"]["steps"].find { |s| s["name"] == "Run Claude Code Review" }
-  exit((step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
+  steps = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude-review", "steps") || []
+  step = steps.find { |s| s["name"] == "Run Claude Code Review" }
+  exit(!step.nil? && (step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
 ' "$WORKFLOWS/claude-code-review.yml" ||
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 
@@ -386,6 +398,8 @@ if [ $# -eq 0 ]; then
       fail "fixture $dir: expected $2 FAIL line(s), all counted; got exit $status:"$'\n'"$out"
   }
   must() { grep -qF -- "$1" <<<"$out" || fail "fixture $dir: expected '$1', got:"$'\n'"$out"; }
+  # no_crash: a check fails with its FAIL line, not with a Ruby error.
+  no_crash() { ! grep -qE 'Error|-e:[0-9]' <<<"$out" || fail "fixture $dir: a check crashed instead of failing:"$'\n'"$out"; }
   fixture pass 0
   fixture xargs 4
   XARGS="FAIL: xargs needs -0 for a NUL-separated list: $tmp/xargs"
@@ -459,14 +473,26 @@ if [ $# -eq 0 ]; then
   fixture gate-exit 1
   must "FAIL: ci.yml ci-gate job: the failure/cancelled case must exit 1"
   fixture claude 2
-  must "FAIL: claude-code-review.yml: the job must"
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job"
   must "FAIL: claude.yml: the job must"
   fixture review-bot 1
-  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-dependabot 1
-  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-decoy 1
-  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-second-job 1
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-reusable 1
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-renamed 2
+  must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
+  no_crash
+  fixture review-empty 9
+  no_crash
+  fixture review-target 1
+  must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
