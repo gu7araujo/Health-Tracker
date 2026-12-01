@@ -1,19 +1,37 @@
 #!/usr/bin/env bash
-# Claude Code PreToolUse hook on file writes: refuses an edit to a Swift file under
-# Presentation/Views or HealthTrackerTests until its skill (swiftui-specialist,
-# swift-testing-expert) has been loaded in this session and agent, as recorded by skill-loaded.sh.
-# Other files, non-Swift ones in those directories included, pass, and so do a plugin skill's files
-# where that plugin is not installed.
+# Claude Code PreToolUse hook on file writes and Bash: refuses an edit to a Swift file under
+# Presentation/Views or HealthTrackerTests, or to a skill or its records (.agents/skills,
+# .claude/skills, .agents/skill-sources.json, skills-lock.json), until its skill (swiftui-specialist,
+# swift-testing-expert, managing-skills) has been loaded in this session and agent, as recorded by
+# skill-loaded.sh. On Bash it refuses the skills CLI's add, update, remove and install, an Xcode
+# skills export, and a command that deletes, moves or writes files under a skills directory until managing-skills
+# is loaded. Other files and commands pass, and so do a plugin skill's files where that plugin is
+# not installed.
 set -uo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
-rel="$(edited_path)" || exit 0
-case "$rel" in
-  HealthTracker/Presentation/Views/*.swift) skill=swiftui-specialist doc=HealthTracker/Presentation/AGENTS.md ;;
-  HealthTrackerTests/*.swift) skill=swift-testing-expert:swift-testing-expert doc=HealthTrackerTests/AGENTS.md ;;
-  *) exit 0 ;;
-esac
+skills_skill=managing-skills skills_doc=.agents/skill-sources.json
+if [ "$(field .tool_name)" = Bash ]; then
+  commands="$(simple_commands)"
+  what="$(awk '
+    /^(npx|bunx|pnpx|pnpm dlx|yarn dlx)( -y| --yes)* skills(@[^ ]*)? (a|add|update|upgrade|remove|rm|i|install|experimental_install)( |$)/ ||
+    /^skills (a|add|update|upgrade|remove|rm|i|install|experimental_install)( |$)/ ||
+    /^agent skills / ||
+    /^(rm|git (rm|mv|checkout|restore))( .*)? [^ ]*(\.agents|\.claude)\/skills/ ||
+    /^(cp|mv|ln|rsync) / && $NF ~ /(\.agents|\.claude)\/skills/ { print; exit }' <<<"$commands")"
+  [ -n "$what" ] || exit 0
+  what="Running \`$what\`" skill=$skills_skill doc=$skills_doc
+else
+  rel="$(edited_path)" || exit 0
+  case "$rel" in
+    HealthTracker/Presentation/Views/*.swift) skill=swiftui-specialist doc=HealthTracker/Presentation/AGENTS.md ;;
+    HealthTrackerTests/*.swift) skill=swift-testing-expert:swift-testing-expert doc=HealthTrackerTests/AGENTS.md ;;
+    .agents/skills/* | .claude/skills/* | .agents/skill-sources.json | skills-lock.json) skill=$skills_skill doc=$skills_doc ;;
+    *) exit 0 ;;
+  esac
+  what="Editing $rel"
+fi
 [ ! -e "$(state_path "$(skill_marker "$skill")")" ] || exit 0
 # A plugin skill can only be loaded where its plugin is installed, for the user or for this project
 # (a worktree shares its main checkout's install), and enabled by the merged settings (local over
@@ -34,5 +52,5 @@ if [[ "$skill" == *:* ]]; then
     "${settings[@]}" >/dev/null 2>&1 || exit 0
 fi
 
-jq -n --arg reason "Editing $rel needs Skill(\"$skill\") loaded in this session first ($doc). Call it, then retry the edit." \
+jq -n --arg reason "$what needs Skill(\"$skill\") loaded in this session first ($doc). Call it, then retry." \
   '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'

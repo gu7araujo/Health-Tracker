@@ -1,0 +1,3 @@
+interface:
+  display_name: "Managing Skills"
+  short_description: "Add, edit, update or remove a skill without losing its adaptation"

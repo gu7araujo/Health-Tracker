@@ -57,7 +57,7 @@ A hard guardrail (frozen contract, never-merge, the user's-call list) keeps one 
 ## 5. Write it and wire it
 
 - **A moved instruction leaves a pointer** where it was: what the material is, and the condition for reaching it.
-- **New skill:** `.agents/skills/<name>/SKILL.md`, a symlink `.claude/skills/<name> -> ../../.agents/skills/<name>`, and optionally `agents/openai.yaml` (see `tdd`).
+- **New skill:** the `managing-skills` skill (Wiring, Add).
 - **New `AGENTS.md`:** add its row to the root Repo Map. Under `HealthTracker/` it also needs a `membershipExceptions` entry in `HealthTracker.xcodeproj/project.pbxproj`, or it ships in the app bundle; that edit makes the change Standard tier instead of Docs. Deeper than one level, add its path to the `grep` in step 3 and in the `retro` skill.
 
 **Done when:** every pointer, link and list above that applies is in the diff.
