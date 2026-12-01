@@ -276,7 +276,10 @@ cp scripts/AGENTS.md .github/CLAUDE.md
 cp scripts/AGENTS.md .githooks/CLAUDE.md
 EOF
 )"
-review_steps="$(awk '/^    steps:/ { found = 1; next } found' "$WORKFLOWS/claude-code-review.yml")"
+# The claude-review job's own steps, up to the next job or top-level key: another job's steps would
+# not show what the review runs (#185).
+review_job="$(awk '/^  claude-review:/ { found = 1; next } found && /^([^ #]|  [^ #])/ { exit } found { print }' "$WORKFLOWS/claude-code-review.yml")"
+review_steps="$(awk '/^    steps:/ { found = 1; next } found' <<<"$review_job")"
 before_review="$(awk '/^ *- name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
 copy="$(awk '/^ *- name: CLAUDE.md for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
 # Blank and comment lines up to the next step are not part of the step's body.
@@ -361,8 +364,12 @@ ruby -ryaml -e '
 ' "$WORKFLOWS/claude-code-review.yml" ||
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 
-# The public repo's @claude job spends the owner's token: it answers only the owner.
-grep -qxF "      github.actor == 'gu7araujo' && (" "$WORKFLOWS/claude.yml" ||
+# The public repo's @claude job spends the owner's token: it answers only the owner. Parsed, so the
+# owner clause must open the claude job's own if:, not any line in the file (#185).
+ruby -ryaml -e '
+  job_if = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude", "if")
+  exit(job_if.is_a?(String) && job_if.start_with?("github.actor == \x27gu7araujo\x27 && ("))
+' "$WORKFLOWS/claude.yml" ||
   fail "claude.yml: the job must run only when github.actor is the owner"
 # The @claude job pushes with the Claude app token it sets in the remote URL. A checkout that persists
 # GITHUB_TOKEN's auth header has git send that header first, so pushes run as github-actions[bot]
@@ -485,14 +492,23 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-reusable 1
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  fixture review-renamed 2
+  fixture review-renamed 5
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+  must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   must "FAIL: claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
   no_crash
   fixture review-empty 9
   no_crash
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
+  fixture claude-decoy 1
+  must "FAIL: claude.yml: the job must run only when github.actor is the owner"
+  fixture review-steps-decoy 3
+  must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+  must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1

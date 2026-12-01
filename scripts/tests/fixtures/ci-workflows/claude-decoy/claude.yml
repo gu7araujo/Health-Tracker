@@ -1,0 +1,18 @@
+# Must fail: a decoy job carries the owner check, and the claude job's own if: drops it (#185).
+jobs:
+  decoy:
+    if: |
+      github.actor == 'gu7araujo' && (
+        contains(github.event.comment.body, '@claude')
+      )
+    runs-on: ubuntu-latest
+
+  claude:
+    if: |
+      github.actor != 'dependabot[bot]' && (
+        contains(github.event.comment.body, '@claude')
+      )
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
