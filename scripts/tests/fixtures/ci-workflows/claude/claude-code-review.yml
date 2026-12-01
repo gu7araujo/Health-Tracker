@@ -1,4 +1,6 @@
 # Must fail: the review skips draft PRs but still runs on fork PRs.
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

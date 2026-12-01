@@ -1,4 +1,6 @@
 # Must fail: the CLAUDE.md copies are made after the review has run.
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Fitness test for .github/workflows: every Summary step runs under if: always() and calls
-# scripts/ci/summary.sh unconditionally, so a run that stops before build/quality.json is
-# written still gets summary.sh's "no report" summary instead of a blank one. Also: lint job
-# wiring, the test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci
-# test-step parity, the results upload on a red or retried run, the weekly failure and retry issue,
-# the simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
-# skips (draft, fork, claude[bot], dependabot[bot]), its one granted tool, the gh commands it
-# denies, its claude_args' --setting-sources user, its PR files step, CLAUDE.md copies, prompt and
-# outcome step, and the @claude job's owner check and checkout credentials.
+# scripts/ci/summary.sh unconditionally, so a run that stops before build/quality.json is written
+# still gets summary.sh's "no report" summary instead of a blank one. Also: lint job wiring, the
+# test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci test-step
+# parity, the results upload on a red or retried run, the weekly failure and retry issue, the
+# simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
+# pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every action
+# job, its one granted tool, the gh commands it denies, its claude_args' --setting-sources user, its
+# PR files step, CLAUDE.md copies, prompt and outcome step, and the @claude job's owner check and
+# checkout credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -220,12 +221,22 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
 
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
 # The @claude bot's and Dependabot's events skip it: the action refuses a bot actor without
-# allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one (#175).
+# allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one (#175),
+# and every other job that runs the action needs it too (#184).
 ruby -ryaml -e '
-  exit(YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude-review", "if") == ARGV[1])
+  jobs = YAML.safe_load(File.read(ARGV[0]), aliases: true)["jobs"]
+  action = jobs.select { |_, j| (j["steps"] || []).any? { |s| s["uses"].to_s.start_with?("anthropics/claude-code-action@") } }
+  exit(jobs.dig("claude-review", "if") == ARGV[1] && action.values.all? { |j| j["if"] == ARGV[1] })
 ' "$WORKFLOWS/claude-code-review.yml" \
   "github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" ||
   fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+# pull_request_target would hand the review's secrets to fork PRs, with only the if: between them and
+# the fork (#184). YAML 1.1 reads the bare on: key as true.
+ruby -ryaml -e '
+  doc = YAML.safe_load(File.read(ARGV[0]), aliases: true)
+  exit(doc.fetch(true) { doc["on"] }.then { |on| on.is_a?(Hash) ? on.keys : Array(on) } == ["pull_request"])
+' "$WORKFLOWS/claude-code-review.yml" ||
+  fail "claude-code-review.yml: the workflow must run on pull_request only: pull_request_target hands secrets to fork PRs"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -467,6 +478,10 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-decoy 1
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-second-job 1
+  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-target 1
+  must "FAIL: claude-code-review.yml: the workflow must run on pull_request only"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1

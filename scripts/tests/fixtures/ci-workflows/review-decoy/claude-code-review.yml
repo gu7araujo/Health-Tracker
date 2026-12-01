@@ -1,5 +1,7 @@
 # Must fail: a decoy job carries the expected if: line, but claude-review itself runs on the
 # @claude bot's events (#175).
+on:
+  pull_request:
 jobs:
   decoy:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

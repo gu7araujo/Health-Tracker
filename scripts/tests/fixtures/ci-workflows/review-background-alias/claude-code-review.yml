@@ -1,4 +1,6 @@
 # Must pass: the review step takes its env through a YAML alias, which GitHub Actions accepts.
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'

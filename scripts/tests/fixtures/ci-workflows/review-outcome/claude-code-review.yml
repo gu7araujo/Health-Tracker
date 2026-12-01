@@ -1,4 +1,6 @@
 # Must fail: no step prints the review's outcome, so a run that stopped early looks like a pass.
+on:
+  pull_request:
 jobs:
   claude-review:
     if: github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'
