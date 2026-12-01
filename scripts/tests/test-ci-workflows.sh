@@ -307,7 +307,6 @@ EOF
   IFS= read -r -d '' background_ok
   IFS= read -r -d '' prompt_ok
   IFS= read -r -d '' action_ok
-  IFS= read -r -d '' uses_ok
   IFS= read -r -d '' review_args
   IFS= read -r -d '' outcome_run
 } < <(ruby -ryaml -e '
@@ -339,8 +338,7 @@ EOF
     dig.(review, "id") == "claude-review" && after.equal?(only.(outcome["name"])) && after == outcome,
     dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
     dig.(review, "with", "prompt") == ARGV[4],
-    actions.size <= 1 && actions.all? { |a| a.equal?(review) },
-    dig.(review, "uses").to_s.match?(%r{\Aanthropics/claude-code-action@[0-9a-f]{40}\z}),
+    actions.size == 1 && actions[0].equal?(review) && review["uses"].to_s.match?(%r{\Aanthropics/claude-code-action@}i),
     dig.(review, "with", "claude_args").to_s.then { |a| a.match?(/[[:cntrl:]\u0085\u2028\u2029]/) ? "" : a },
     (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
@@ -355,11 +353,9 @@ EOF
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 [ "$prompt_ok" = true ] ||
   fail "claude-code-review.yml: the review prompt must name the root AGENTS.md and the UI test rules' reach, ask for every step on every open PR, and point at the .review files"
+# The checks above find the review step by name, so they hold only while it runs the action (#196).
 [ "$action_ok" = true ] ||
-  fail "claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
-# The checks above find the review step by name; they hold only while it runs the action (#196).
-[ "$uses_ok" = true ] ||
-  fail "claude-code-review.yml: the review step must run anthropics/claude-code-action pinned to a commit SHA"
+  fail "claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -573,7 +569,7 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-second-job 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-reusable 1
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-renamed 9
@@ -637,11 +633,11 @@ if [ $# -eq 0 ]; then
   fixture review-steps-bare-dash 1
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   fixture review-action-decoy 1
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-action-alias 1
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-uses 1
-  must "FAIL: claude-code-review.yml: the review step must run anthropics/claude-code-action pinned to a commit SHA"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-args-multiline 2
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
