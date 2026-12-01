@@ -276,9 +276,15 @@ cp scripts/AGENTS.md .github/CLAUDE.md
 cp scripts/AGENTS.md .githooks/CLAUDE.md
 EOF
 )"
-# The claude-review job's own steps, up to the next job or top-level key: another job's steps would
-# not show what the review runs (#185).
-review_job="$(awk '/^  claude-review:/ { found = 1; next } found && /^([^ #]|  [^ #])/ { exit } found { print }' "$WORKFLOWS/claude-code-review.yml")"
+# The claude-review job's own lines, located through the parse tree: a line-based search would also
+# take another job's steps, or a copy of the job inside a block scalar (#185).
+review_job="$(ruby -e '
+  require "psych"
+  pair = ->(map, key) { map.children.each_slice(2).find { |k, _| k.respond_to?(:value) && k.value == key } if map.is_a?(Psych::Nodes::Mapping) }
+  _, jobs = pair.((Psych.parse_file(ARGV[0]) || nil)&.root, "jobs")
+  key, job = pair.(jobs, "claude-review")
+  print File.readlines(ARGV[0])[key.start_line + 1...job.end_line].join if job
+' "$WORKFLOWS/claude-code-review.yml")"
 review_steps="$(awk '/^    steps:/ { found = 1; next } found' <<<"$review_job")"
 before_review="$(awk '/^ *- name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
 copy="$(awk '/^ *- name: CLAUDE.md for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
@@ -365,10 +371,18 @@ ruby -ryaml -e '
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 
 # The public repo's @claude job spends the owner's token: it answers only the owner. Parsed, so the
-# owner clause must open the claude job's own if:, not any line in the file (#185).
+# owner clause must open the claude job's own if:, not any line in the file, and its group must close
+# at the very end: a trailing || would run the job for anyone, and so would a ${{ }} inside the if:,
+# which makes it a string template, always true (#185).
 ruby -ryaml -e '
   job_if = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude", "if")
-  exit(job_if.is_a?(String) && job_if.start_with?("github.actor == \x27gu7araujo\x27 && ("))
+  prefix = "github.actor == \x27gu7araujo\x27 && ("
+  exit 1 unless job_if.is_a?(String) && job_if.start_with?(prefix) && !job_if.include?("${{")
+  # Depth of the prefix group per token; quoted strings hold no parentheses.
+  tokens = job_if.delete_prefix(prefix).rstrip.scan(/\x27(?:[^\x27]|\x27\x27)*\x27|[()]|[^\x27()]+|\x27/)
+  depth = 1
+  depths = tokens.map { |t| depth += { "(" => 1, ")" => -1 }.fetch(t, 0) }
+  exit(depths.last == 0 && depths[0...-1].none?(&:zero?))
 ' "$WORKFLOWS/claude.yml" ||
   fail "claude.yml: the job must run only when github.actor is the owner"
 # The @claude job pushes with the Claude app token it sets in the remote URL. A checkout that persists
@@ -505,10 +519,16 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
   fixture claude-decoy 1
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
-  fixture review-steps-decoy 3
-  must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
-  must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
-  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  fixture claude-or 1
+  must "FAIL: claude.yml: the job must run only when github.actor is the owner"
+  fixture claude-template 1
+  must "FAIL: claude.yml: the job must run only when github.actor is the owner"
+  for dir in review-steps-decoy review-steps-scalar; do
+    fixture "$dir" 3
+    must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+    must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+    must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  done
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
