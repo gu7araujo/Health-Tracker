@@ -1,0 +1,11 @@
+# Must fail: a ${{ }} inside the if: makes it a string template, which is always true (#185).
+jobs:
+  claude:
+    if: |
+      github.actor == 'gu7araujo' && (
+        ${{ contains(github.event.comment.body, '@claude') }}
+      )
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'

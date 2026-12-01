@@ -1,0 +1,3 @@
+# Must fail, without a crash: the claude job is a scalar, not a mapping (#185).
+jobs:
+  claude: none
