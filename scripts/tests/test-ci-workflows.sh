@@ -277,17 +277,23 @@ cp scripts/AGENTS.md .githooks/CLAUDE.md
 EOF
 )"
 # The claude-review job's own lines, located through the parse tree: a line-based search would also
-# take another job's steps, or a copy of the job inside a block scalar (#185).
+# take another job's steps, or a copy of the job inside a block scalar (#185). A duplicate key finds
+# nothing, and so does a line break other than \n, which libyaml counts and readlines does not.
 review_job="$(ruby -e '
   require "psych"
-  pair = ->(map, key) { map.children.each_slice(2).find { |k, _| k.respond_to?(:value) && k.value == key } if map.is_a?(Psych::Nodes::Mapping) }
-  _, jobs = pair.((Psych.parse_file(ARGV[0]) || nil)&.root, "jobs")
+  src = File.read(ARGV[0], encoding: "UTF-8").scrub
+  exit if src.match?(/[\r\u0085\u2028\u2029]/)
+  pair = lambda do |map, key|
+    found = map.is_a?(Psych::Nodes::Mapping) ? map.children.each_slice(2).select { |k, _| k.respond_to?(:value) && k.value == key } : []
+    found.first if found.size == 1
+  end
+  _, jobs = pair.((Psych.parse(src) || nil)&.root, "jobs")
   key, job = pair.(jobs, "claude-review")
-  print File.readlines(ARGV[0])[key.start_line + 1...job.end_line].join if job
+  print src.lines[key.start_line + 1...job.end_line].join if job
 ' "$WORKFLOWS/claude-code-review.yml")"
 review_steps="$(awk '/^    steps:/ { found = 1; next } found' <<<"$review_job")"
 before_review="$(awk '/^ *- name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
-copy="$(awk '/^ *- name: CLAUDE.md for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+copy="$(awk '/^      - name: CLAUDE.md for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
 # Blank and comment lines up to the next step are not part of the step's body.
 [[ "$before_review" =~ ^\ *-\ name:\ CLAUDE.md\ for\ the\ review\ *$ ]] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$copy" | grep -vE '^(#|$)')" = "$COPY_STEP" ] ||
@@ -306,8 +312,8 @@ gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" >.review/pr.diff
 gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,state,isDraft,comments,reviews,headRefOid >.review/pr.json
 EOF
 )"
-pr_files="$(awk '/^ *- name: PR files for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
-pr_step_before_review="$(awk '/^ *- name: PR files for the review *$/ { found = 1 } /^ *- name: Run Claude Code Review *$/ { print found + 0; exit }' <<<"$review_steps")"
+pr_files="$(awk '/^      - name: PR files for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+pr_step_before_review="$(awk '/^      - name: PR files for the review *$/ { found = 1 } /^      - name: Run Claude Code Review *$/ { print found + 0; exit }' <<<"$review_steps")"
 [ "$pr_step_before_review" = 1 ] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$pr_files" | grep -vE '^(#|$)')" = "$PR_STEP" ] ||
   fail "claude-code-review.yml: a 'PR files for the review' step before the review must write .review/pr.diff and .review/pr.json"
@@ -332,9 +338,9 @@ EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
 run: jq -r '.[] | select(.type == "result") | (.permission_denials // []) as $d | "turns=\(.num_turns) denials=\($d | length)", ($d | map(.tool_name + if .tool_name == "Bash" then "(\((.tool_input.command? | strings) // "" | [splits("\\s+") | select(length > 0)] | until(length == 0 or (.[0] | test("=") | not); .[1:]) | .[:((map(test("^[a-z][a-z0-9-]*$")) | indices(false)[0]) // length)] | .[:3] | join(" ")))" else "" end) | unique | select(length > 0) | "denied=\(join(","))"), (.result // "")' "$EXECUTION_FILE"
 EOF
 )"
-review="$(awk '/^ *- name: Run Claude Code Review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+review="$(awk '/^      - name: Run Claude Code Review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
 after_review="$(awk '/^      - / { if (prev ~ /^ *- name: Run Claude Code Review *$/) { print; exit } prev = $0 }' <<<"$review_steps")"
-outcome="$(awk '/^ *- name: Review outcome *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+outcome="$(awk '/^      - name: Review outcome *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
 grep -qE '^ *id: claude-review *$' <<<"$review" &&
   [[ "$after_review" =~ ^\ *-\ name:\ Review\ outcome\ *$ ]] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$outcome" | grep -vE '^(#|$)')" = "$OUTCOME_STEP" ] ||
@@ -375,7 +381,8 @@ ruby -ryaml -e '
 # at the very end: a trailing || would run the job for anyone, and so would a ${{ }} inside the if:,
 # which makes it a string template, always true (#185).
 ruby -ryaml -e '
-  job_if = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude", "if")
+  job = %w[jobs claude].reduce(YAML.safe_load(File.read(ARGV[0]), aliases: true)) { |node, k| node[k] if node.is_a?(Hash) }
+  job_if = job["if"] if job.is_a?(Hash)
   prefix = "github.actor == \x27gu7araujo\x27 && ("
   exit 1 unless job_if.is_a?(String) && job_if.start_with?(prefix) && !job_if.include?("${{")
   # Depth of the prefix group per token; quoted strings hold no parentheses.
@@ -389,7 +396,8 @@ ruby -ryaml -e '
 # GITHUB_TOKEN's auth header has git send that header first, so pushes run as github-actions[bot]
 # (contents: read) and fail with 403; GITHUB_TOKEN's pushes would not trigger CI anyway.
 ruby -ryaml -e '
-  steps = YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude", "steps") || []
+  steps = %w[jobs claude steps].reduce(YAML.safe_load(File.read(ARGV[0]), aliases: true)) { |node, k| node[k] if node.is_a?(Hash) }
+  steps = [] unless steps.is_a?(Array)
   checkouts = steps.select { |s| s["uses"].to_s.start_with?("actions/checkout@") }
   exit(!checkouts.empty? && checkouts.all? { |s| (s["with"] || {})["persist-credentials"].to_s == "false" })
 ' "$WORKFLOWS/claude.yml" ||
@@ -523,12 +531,20 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
   fixture claude-template 1
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
-  for dir in review-steps-decoy review-steps-scalar; do
+  fixture claude-scalar 2
+  must "FAIL: claude.yml: the job must run only when github.actor is the owner"
+  must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
+  no_crash
+  for dir in review-steps-decoy review-steps-scalar review-steps-linebreak review-steps-duplicate; do
     fixture "$dir" 3
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
     must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   done
+  fixture review-steps-nested 1
+  must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+  fixture review-steps-after 1
+  must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
