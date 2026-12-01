@@ -335,14 +335,14 @@ EOF
   runs_action = ->(node) { node["uses"].to_s.downcase.include?("anthropics/claude-code-action") }
   actions = jobs.values.grep(Hash).flat_map { |j| [j, *Array(j["steps"]).grep(Hash)] }.select(&runs_action)
   print [
-    !before.nil? && before.equal?(only.(copy["name"])) && before == copy,
+    before.equal?(only.(copy["name"])) && before == copy,
     !i.nil? && !pr_at.nil? && pr_at < i && steps[pr_at] == pr,
-    dig.(review, "id") == "claude-review" && !after.nil? && after.equal?(only.(outcome["name"])) && after == outcome,
+    dig.(review, "id") == "claude-review" && after.equal?(only.(outcome["name"])) && after == outcome,
     dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
     dig.(review, "with", "prompt") == ARGV[4],
     actions.all? { |a| a.equal?(review) },
     dig.(review, "with", "claude_args").to_s,
-    (after["run"].to_s if after && after["name"] == outcome["name"]).to_s,
+    (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
 ' "$WORKFLOWS/claude-code-review.yml" "$COPY_STEP"$'\n' "$PR_STEP"$'\n' "$OUTCOME_STEP" "$REVIEW_PROMPT")
 [ "$copy_ok" = true ] ||
