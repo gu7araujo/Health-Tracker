@@ -424,7 +424,7 @@ ruby -ryaml -e '
 # Only the two guarded workflows above may spend the Claude token. Any other workflow, .yaml ones
 # included, fails when a job or step runs the action (any case or subpath) or a job passes secrets
 # to a reusable workflow, which could run it with them (#189). A file that parses but will not load
-# fails too, rather than going unchecked; one that does not parse already failed above.
+# fails too, rather than going unchecked; a .yml that does not parse already failed above.
 while IFS= read -r line; do
   fail "$line"
 done < <(ruby -ryaml -rdate -e '
@@ -434,10 +434,8 @@ done < <(ruby -ryaml -rdate -e '
     next if %w[claude.yml claude-code-review.yml].include?(name)
     begin
       doc = YAML.safe_load(File.read(f), aliases: true, permitted_classes: [Date, Time])
-    rescue Psych::SyntaxError
-      next
-    rescue Psych::Exception => e
-      puts "#{name}: could not be loaded to check for the Claude action (#{e.class})"
+    rescue StandardError => e # Psych raises ArgumentError on scalars like 0x_
+      puts "#{name}: could not be loaded to check for the Claude action (#{e.class})" unless e.is_a?(Psych::SyntaxError) && name.end_with?(".yml")
       next
     end
     jobs = doc["jobs"] if doc.is_a?(Hash)
@@ -650,6 +648,11 @@ if [ $# -eq 0 ]; then
   must "FAIL: other.yml: $ELSEWHERE"
   fixture load-symbol 1
   must "FAIL: other.yml: could not be loaded to check for the Claude action (Psych::DisallowedClass)"
+  no_crash
+  fixture load-integer 1
+  must "FAIL: other.yml: could not be loaded to check for the Claude action (ArgumentError)"
+  fixture load-syntax-yaml 1
+  must "FAIL: other.yaml: could not be loaded to check for the Claude action (Psych::SyntaxError)"
   fixture claude-second-job 1
   must "FAIL: claude.yml: claude must be the file's only job"
   fixture claude-checkout-case 1
