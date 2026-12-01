@@ -225,7 +225,7 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
 # (#175), and every other job in the file needs it too: one could run the action or the secret by
 # another spelling (#184).
 ruby -ryaml -e '
-  jobs = YAML.safe_load(File.read(ARGV[0]), aliases: true)["jobs"] || {}
+  jobs = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {})["jobs"] || {}
   exit(jobs.key?("claude-review") && jobs.values.all? { |j| j.is_a?(Hash) && j["if"] == ARGV[1] })
 ' "$WORKFLOWS/claude-code-review.yml" \
   "github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" ||
@@ -355,8 +355,9 @@ rm -f "$sample"
 # review step disables background tasks, so every agent runs and returns within the one result. Parsed,
 # not grepped: only the step's env: reaches the process, and an unknown with: input is ignored.
 ruby -ryaml -e '
-  step = YAML.safe_load(File.read(ARGV[0]), aliases: true)["jobs"]["claude-review"]["steps"].find { |s| s["name"] == "Run Claude Code Review" }
-  exit((step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
+  steps = YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude-review", "steps") || []
+  step = steps.find { |s| s["name"] == "Run Claude Code Review" }
+  exit(!step.nil? && (step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
 ' "$WORKFLOWS/claude-code-review.yml" ||
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 
@@ -484,6 +485,8 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-renamed 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  must "FAIL: claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
+  ! grep -qE 'Error|-e:[0-9]' <<<"$out" || fail "fixture $dir: a check crashed instead of failing:"$'\n'"$out"
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
   fixture claude-credentials 1

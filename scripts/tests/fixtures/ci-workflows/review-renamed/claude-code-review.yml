@@ -1,4 +1,5 @@
-# Must fail: no job is named claude-review, so the checks that read that job find nothing (#184).
+# Must fail: no job is named claude-review, so the guard check and the review step's env check,
+# which read that job, find nothing (#184).
 on:
   pull_request:
 jobs:
