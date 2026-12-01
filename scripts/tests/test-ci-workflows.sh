@@ -291,7 +291,9 @@ EOF
 # One parse prints, NUL-separated: whether the copy step sits right before the review, the PR files
 # step before it, and the outcome step right after it (id: claude-review); whether the review step has
 # background tasks off and the prompt above; whether no other step or job in the file runs the action,
-# whose claude_args would go unchecked (#189); then the review's claude_args and the outcome step's run.
+# whose claude_args would go unchecked (#189), also through a YAML alias of the review step; then the
+# review's claude_args, empty when it spans lines the checks below would read one at a time, and the
+# outcome step's run.
 # The action reads only the session's first result, and the review ran its agents in the background:
 # the session ended at "I'll wait for their results" with nothing reviewed (#62, PR #107's run). The
 # review step disables background tasks, so every agent runs and returns within the one result: only
@@ -334,8 +336,8 @@ EOF
     dig.(review, "id") == "claude-review" && after.equal?(only.(outcome["name"])) && after == outcome,
     dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
     dig.(review, "with", "prompt") == ARGV[4],
-    actions.all? { |a| a.equal?(review) },
-    dig.(review, "with", "claude_args").to_s,
+    actions.size <= 1 && actions.all? { |a| a.equal?(review) },
+    dig.(review, "with", "claude_args").to_s.then { |a| a.match?(/[\n\r\u0085\u2028\u2029]/) ? "" : a },
     (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
 ' "$WORKFLOWS/claude-code-review.yml" "$COPY_STEP" "$PR_STEP" "$OUTCOME_STEP" "$REVIEW_PROMPT")
@@ -594,6 +596,11 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   fixture review-action-decoy 1
   must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  fixture review-action-alias 1
+  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  fixture review-args-multiline 2
+  must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
+  must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
   fixture review-with-decoy 3
   must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
