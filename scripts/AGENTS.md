@@ -15,6 +15,16 @@ The bash tooling behind the quality gate, the git hooks and CI. Each script's he
 - `quality-thresholds.env` — coverage thresholds and ratchets; lowering one is the user's call.
 - `coverage-exceptions.txt`, `fitness/test-mirror-exceptions.txt` — exemption lists; editing either is the user's call.
 
+## Guardrail tests' threat model
+
+The guardrail tests are the tests under `tests/` for the guardrail paths in the `reviewing` skill's High tier. They catch mistakes by the people and agents who can edit those files, and the user merges every PR. A gap in a guardrail is real when any of these holds:
+
+- Someone without push access can reach it: a fork PR, a comment, PR content, a bot's event.
+- An agent could make the edit by mistake, or to get its own task done (working around a hook counts).
+- A real run, commit or PR shows it.
+
+A gap that only an edit **crafted** to beat the check could open is out of scope: a decoy job, an exotic YAML encoding, a file crafted to parse differently here and on GitHub. The user's merge review covers those.
+
 ## Pitfalls
 
 <pitfall_1>

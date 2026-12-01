@@ -16,7 +16,7 @@ File an issue for:
 - a decision only the user can make (a threshold, an exception, a product trade-off);
 - a flaky test, on its first sighting: the run id makes the second sighting provable.
 
-Work that this session's PR finishes goes in that PR's body, not in an issue.
+Work that this session's PR finishes goes in that PR's body, not in an issue. A guardrail gap gets an issue only when it falls inside the threat model in `scripts/AGENTS.md`, and the issue names which of its conditions holds.
 
 ## Labels
 
