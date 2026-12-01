@@ -291,11 +291,12 @@ read -r REVIEW_PROMPT <<'EOF'
 EOF
 # One parse prints, NUL-separated: whether the copy step sits right before the review, the PR files
 # step before it, and the outcome step right after it (id: claude-review); whether the review step has
-# background tasks off and the prompt above; whether the review step, and no other step or job in
-# the file, runs the action, whose claude_args would go unchecked (#189, #196), also through a YAML
-# alias of the review step; then the review's claude_args, empty when it holds a line break the
-# checks below would read one line at a time or a control character such as the NUL that separates
-# these fields, and the outcome step's run.
+# background tasks off and the prompt above; whether the review step runs the action itself, not its
+# base action, since the checks here find it by name (#196), and no other step or job in the file
+# does, whose claude_args would go unchecked (#189), also through a YAML alias of the review step;
+# then the review's claude_args, empty when it holds a line break the checks below would read one
+# line at a time or a control character such as the NUL that separates these fields, and the outcome
+# step's run.
 # The action reads only the session's first result, and the review ran its agents in the background:
 # the session ended at "I'll wait for their results" with nothing reviewed (#62, PR #107's run). The
 # review step disables background tasks, so every agent runs and returns within the one result: only
@@ -338,7 +339,7 @@ EOF
     dig.(review, "id") == "claude-review" && after.equal?(only.(outcome["name"])) && after == outcome,
     dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
     dig.(review, "with", "prompt") == ARGV[4],
-    actions.size == 1 && actions[0].equal?(review),
+    actions.size == 1 && actions[0].equal?(review) && review["uses"].to_s.match?(%r{\Aanthropics/claude-code-action@}i),
     dig.(review, "with", "claude_args").to_s.then { |a| a.match?(/[[:cntrl:]\u0085\u2028\u2029]/) ? "" : a },
     (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
@@ -635,8 +636,10 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-action-alias 1
   must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
-  fixture review-uses 1
-  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
+  for dir in review-uses review-uses-base; do
+    fixture "$dir" 1
+    must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
+  done
   fixture review-args-multiline 2
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
