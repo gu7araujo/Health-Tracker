@@ -279,6 +279,8 @@ EOF
 # The claude-review job's own lines, located through the parse tree: a line-based search would also
 # take another job's steps, or a copy of the job inside a block scalar (#185). A duplicate key finds
 # nothing, and so does a line break other than \n, which libyaml counts and readlines does not.
+# The step searches below match steps at the job's step indentation only, so a step's block scalar
+# can neither start nor end one.
 review_job="$(ruby -e '
   require "psych"
   src = File.read(ARGV[0], encoding: "UTF-8").scrub
@@ -292,8 +294,8 @@ review_job="$(ruby -e '
   print src.lines[key.start_line + 1...job.end_line].join if job
 ' "$WORKFLOWS/claude-code-review.yml")"
 review_steps="$(awk '/^    steps:/ { found = 1; next } found' <<<"$review_job")"
-before_review="$(awk '/^ *- name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
-copy="$(awk '/^      - name: CLAUDE.md for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+before_review="$(awk '/^      - name: Run Claude Code Review *$/ { print prev; exit } /^      - / { prev = $0 }' <<<"$review_steps")"
+copy="$(awk '/^      - name: CLAUDE.md for the review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
 # Blank and comment lines up to the next step are not part of the step's body.
 [[ "$before_review" =~ ^\ *-\ name:\ CLAUDE.md\ for\ the\ review\ *$ ]] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$copy" | grep -vE '^(#|$)')" = "$COPY_STEP" ] ||
@@ -312,7 +314,7 @@ gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" >.review/pr.diff
 gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,state,isDraft,comments,reviews,headRefOid >.review/pr.json
 EOF
 )"
-pr_files="$(awk '/^      - name: PR files for the review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+pr_files="$(awk '/^      - name: PR files for the review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
 pr_step_before_review="$(awk '/^      - name: PR files for the review *$/ { found = 1 } /^      - name: Run Claude Code Review *$/ { print found + 0; exit }' <<<"$review_steps")"
 [ "$pr_step_before_review" = 1 ] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$pr_files" | grep -vE '^(#|$)')" = "$PR_STEP" ] ||
@@ -338,9 +340,9 @@ EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
 run: jq -r '.[] | select(.type == "result") | (.permission_denials // []) as $d | "turns=\(.num_turns) denials=\($d | length)", ($d | map(.tool_name + if .tool_name == "Bash" then "(\((.tool_input.command? | strings) // "" | [splits("\\s+") | select(length > 0)] | until(length == 0 or (.[0] | test("=") | not); .[1:]) | .[:((map(test("^[a-z][a-z0-9-]*$")) | indices(false)[0]) // length)] | .[:3] | join(" ")))" else "" end) | unique | select(length > 0) | "denied=\(join(","))"), (.result // "")' "$EXECUTION_FILE"
 EOF
 )"
-review="$(awk '/^      - name: Run Claude Code Review *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+review="$(awk '/^      - name: Run Claude Code Review *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
 after_review="$(awk '/^      - / { if (prev ~ /^ *- name: Run Claude Code Review *$/) { print; exit } prev = $0 }' <<<"$review_steps")"
-outcome="$(awk '/^      - name: Review outcome *$/ { found = 1; next } found && /^ *- / { exit } found { print }' <<<"$review_steps")"
+outcome="$(awk '/^      - name: Review outcome *$/ { found = 1; next } found && /^      - / { exit } found { print }' <<<"$review_steps")"
 grep -qE '^ *id: claude-review *$' <<<"$review" &&
   [[ "$after_review" =~ ^\ *-\ name:\ Review\ outcome\ *$ ]] &&
   [ "$(sed 's/^ *//; s/ *$//' <<<"$outcome" | grep -vE '^(#|$)')" = "$OUTCOME_STEP" ] ||
@@ -540,11 +542,19 @@ if [ $# -eq 0 ]; then
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
     must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+    no_crash
   done
   fixture review-steps-nested 1
   must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
+  no_crash
   fixture review-steps-after 1
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
+  no_crash
+  for dir in review-steps-between review-steps-cut; do
+    fixture "$dir" 1
+    must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
+    no_crash
+  done
   fixture claude-credentials 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-no-checkout 1
