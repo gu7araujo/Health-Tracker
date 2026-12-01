@@ -439,7 +439,7 @@ if elsewhere="$(ruby -ryaml -rdate -e '
     jobs = doc["jobs"] if doc.is_a?(Hash)
     next unless jobs.is_a?(Hash)
     bad = jobs.values.grep(Hash).any? { |j| j.key?("secrets") || [j, *Array(j["steps"]).grep(Hash)].any?(&runs_action) }
-    puts "#{name}: only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets" if bad
+    puts "#{name}: only claude.yml and claude-code-review.yml may run the Claude action or pass a job secrets" if bad
   end
 ' "$WORKFLOWS")"; then
   while IFS= read -r line; do
@@ -645,7 +645,7 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
-  ELSEWHERE="only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets"
+  ELSEWHERE="only claude.yml and claude-code-review.yml may run the Claude action or pass a job secrets"
   fixture action-elsewhere 1
   must "FAIL: other.yaml: $ELSEWHERE"
   fixture base-action-elsewhere 1
@@ -655,6 +655,8 @@ if [ $# -eq 0 ]; then
   fixture load-symbol 1
   must "FAIL: other.yml: could not be loaded to check for the Claude action (Psych::DisallowedClass)"
   no_crash
+  fixture load-deep 1
+  must "FAIL: the check for the Claude action in other workflows crashed:"
   fixture load-integer 1
   must "FAIL: other.yml: could not be loaded to check for the Claude action (ArgumentError)"
   fixture load-syntax-yaml 1
