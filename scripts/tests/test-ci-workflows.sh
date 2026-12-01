@@ -8,8 +8,9 @@
 # pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every one of
 # its jobs, its one granted tool, the gh commands it denies, its claude_args' --setting-sources
 # user, its PR files step, CLAUDE.md copies, prompt and outcome step, read from the review job's
-# parsed steps, no other step running the action, and the @claude job's owner check and checkout
-# credentials.
+# parsed steps, no other step running the action, the @claude job's owner check and checkout
+# credentials, no other job in claude.yml, and no other workflow running the action or passing a job
+# secrets.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -413,6 +414,38 @@ ruby -ryaml -e '
   exit(depths.last == 0 && depths[0...-1].none?(&:zero?))
 ' "$WORKFLOWS/claude.yml" ||
   fail "claude.yml: the job must run only when github.actor is the owner"
+# The checks above and below read the claude job only: a second job could run the action for any
+# commenter (#191).
+ruby -ryaml -e '
+  doc = YAML.safe_load(File.read(ARGV[0]), aliases: true)
+  exit(doc.is_a?(Hash) && doc["jobs"].is_a?(Hash) && doc["jobs"].keys == ["claude"])
+' "$WORKFLOWS/claude.yml" ||
+  fail "claude.yml: claude must be the file's only job"
+# Only the two guarded workflows above may spend the Claude token. Any other workflow, .yaml ones
+# included, fails when a job or step runs the action (any case or subpath) or a job passes secrets
+# to a reusable workflow, which could run it with them (#189). A file that parses but will not load
+# fails too, rather than going unchecked; one that does not parse already failed above.
+while IFS= read -r line; do
+  fail "$line"
+done < <(ruby -ryaml -rdate -e '
+  runs_action = ->(n) { n["uses"].to_s.downcase.include?("anthropics/claude-code-action") }
+  Dir.glob(File.join(ARGV[0], "*.{yml,yaml}")).sort.each do |f|
+    name = File.basename(f)
+    next if %w[claude.yml claude-code-review.yml].include?(name)
+    begin
+      doc = YAML.safe_load(File.read(f), aliases: true, permitted_classes: [Date, Time])
+    rescue Psych::SyntaxError
+      next
+    rescue Psych::Exception => e
+      puts "#{name}: could not be loaded to check for the Claude action (#{e.class})"
+      next
+    end
+    jobs = doc["jobs"] if doc.is_a?(Hash)
+    next unless jobs.is_a?(Hash)
+    bad = jobs.values.grep(Hash).any? { |j| j.key?("secrets") || [j, *Array(j["steps"]).grep(Hash)].any?(&runs_action) }
+    puts "#{name}: only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets" if bad
+  end
+' "$WORKFLOWS")
 # The @claude job pushes with the Claude app token it sets in the remote URL. A checkout that persists
 # GITHUB_TOKEN's auth header has git send that header first, so pushes run as github-actions[bot]
 # (contents: read) and fail with 403; GITHUB_TOKEN's pushes would not trigger CI anyway.
@@ -439,7 +472,7 @@ if [ $# -eq 0 ]; then
     mkdir "$tmp/$dir"
     # Two calls: GNU cp refuses to overwrite a file it created in the same call (#124).
     cp "$FIXTURES"/pass/*.yml "$tmp/$dir/"
-    cp "$FIXTURES/$dir"/*.yml "$tmp/$dir/"
+    cp "$FIXTURES/$dir"/*.y*ml "$tmp/$dir/"
     out="$("$0" "$tmp/$dir" 2>&1)"
     status=$?
     printed="$(grep -c '^  FAIL: ' <<<"$out")"
@@ -549,8 +582,9 @@ if [ $# -eq 0 ]; then
   no_crash
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
-  fixture claude-decoy 1
+  fixture claude-decoy 2
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
+  must "FAIL: claude.yml: claude must be the file's only job"
   fixture claude-or 1
   must "FAIL: claude.yml: the job must run only when github.actor is the owner"
   fixture claude-template 1
@@ -609,6 +643,15 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
+  ELSEWHERE="only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets"
+  fixture action-elsewhere 1
+  must "FAIL: other.yaml: $ELSEWHERE"
+  fixture secrets-elsewhere 1
+  must "FAIL: other.yml: $ELSEWHERE"
+  fixture load-symbol 1
+  must "FAIL: other.yml: could not be loaded to check for the Claude action (Psych::DisallowedClass)"
+  fixture claude-second-job 1
+  must "FAIL: claude.yml: claude must be the file's only job"
   fixture claude-checkout-case 1
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   fixture claude-checkout-scalar 0
