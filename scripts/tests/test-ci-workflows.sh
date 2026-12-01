@@ -249,8 +249,7 @@ ruby -ryaml -e '
 # Glob and Grep skip symlinks; nested only, since the action resets the root CLAUDE.md to the base
 # branch's (none), so the prompt names the root AGENTS.md instead. Exactly this step: shell: bash sets
 # pipefail, so a failing git ls-files fails the step, and no if: or continue-on-error can skip it.
-COPY_STEP="$(
-  cat <<'EOF'
+IFS= read -r -d '' COPY_STEP <<'EOF'
 name: CLAUDE.md for the review
 shell: bash
 run: |
@@ -258,11 +257,9 @@ run: |
   cp scripts/AGENTS.md .github/CLAUDE.md
   cp scripts/AGENTS.md .githooks/CLAUDE.md
 EOF
-)"
 # The agents read the PR from files, since the gh commands that print it are denied: a step before
 # the review writes them with the job's token. Exactly this step, as for the copy step.
-PR_STEP="$(
-  cat <<'EOF'
+IFS= read -r -d '' PR_STEP <<'EOF'
 name: PR files for the review
 shell: bash
 env:
@@ -273,13 +270,11 @@ run: |
   gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" >.review/pr.diff
   gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,state,isDraft,comments,reviews,headRefOid >.review/pr.json
 EOF
-)"
 # The action logs a run's counts but hides the model's closing text, so a run that stopped early
 # looked like one that passed (#62): right after the review, a step prints the result message's turn
 # count, denial count, denied tools and closing text, and nothing else from the run (tool results can
 # hold secrets on this public repo).
-OUTCOME_STEP="$(
-  cat <<'EOF'
+IFS= read -r -d '' OUTCOME_STEP <<'EOF'
 name: Review outcome
 if: always() && steps.claude-review.outputs.execution_file != ''
 shell: bash
@@ -287,7 +282,6 @@ env:
   EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
 run: jq -r '.[] | select(.type == "result") | (.permission_denials // []) as $d | "turns=\(.num_turns) denials=\($d | length)", ($d | map(.tool_name + if .tool_name == "Bash" then "(\((.tool_input.command? | strings) // "" | [splits("\\s+") | select(length > 0)] | until(length == 0 or (.[0] | test("=") | not); .[1:]) | .[:((map(test("^[a-z][a-z0-9-]*$")) | indices(false)[0]) // length)] | .[:3] | join(" ")))" else "" end) | unique | select(length > 0) | "denied=\(join(","))"), (.result // "")' "$EXECUTION_FILE"
 EOF
-)"
 # The plugin's step 1 stops on a PR it judges trivial or automated, every PR here is written with
 # Claude Code, and on a small diff the model skips step 4's agents: the prompt asks for every step,
 # and an early stop it still makes posts its reason (#62).
@@ -344,7 +338,7 @@ EOF
     dig.(review, "with", "claude_args").to_s,
     (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
-' "$WORKFLOWS/claude-code-review.yml" "$COPY_STEP"$'\n' "$PR_STEP"$'\n' "$OUTCOME_STEP" "$REVIEW_PROMPT")
+' "$WORKFLOWS/claude-code-review.yml" "$COPY_STEP" "$PR_STEP" "$OUTCOME_STEP" "$REVIEW_PROMPT")
 [ "$copy_ok" = true ] ||
   fail "claude-code-review.yml: a 'CLAUDE.md for the review' step must copy each nested AGENTS.md to CLAUDE.md right before the review"
 [ "$pr_ok" = true ] ||
@@ -564,8 +558,8 @@ if [ $# -eq 0 ]; then
   no_crash
   # A decoy holding the right steps also holds the right prompt and claude_args, so those fail too
   # (#189); a repeated key also leaves no background setting.
-  for dir in review-steps-decoy review-steps-scalar review-steps-linebreak review-steps-duplicate review-steps-duplicate-key; do
-    case "$dir" in *duplicate*) fixture "$dir" 7 ;; *) fixture "$dir" 6 ;; esac
+  for spec in review-steps-decoy:6 review-steps-scalar:6 review-steps-linebreak:6 review-steps-duplicate:7 review-steps-duplicate-key:7; do
+    fixture "${spec%:*}" "${spec#*:}"
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
     must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
