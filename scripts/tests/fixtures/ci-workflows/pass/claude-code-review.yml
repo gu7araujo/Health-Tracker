@@ -2,7 +2,7 @@
 # grants only the inline-comment tool, denies the plugin's gh commands that take --jq or --repo,
 # loads no in-repo settings, writes the PR files and copies the AGENTS.md rules to CLAUDE.md first,
 # names the root rules, asks for every step and points at the PR files in its prompt, and prints
-# the review's outcome, with background tasks off.
+# the review's outcome, with background tasks off, from the SHA-pinned claude-code-action.
 # It runs on pull_request only, and a second job is allowed when it carries the same guard.
 on:
   pull_request:
@@ -33,6 +33,7 @@ jobs:
 
       # A comment above the next step is not part of the copy step.
       - name: Run Claude Code Review
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         id: claude-review
         env:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
