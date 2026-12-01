@@ -1,5 +1,5 @@
-# Must fail: Psych raises a plain ArgumentError on 0x_, which GitHub reads as a string, so the file
-# would go unchecked for the Claude action, and so would every file after it (#189).
+# Must fail: some Psych versions raise a plain ArgumentError on 0x_, which GitHub reads as a string,
+# so the file would go unchecked for the Claude action, and so would every file after it (#189).
 on:
   pull_request_target:
 env:

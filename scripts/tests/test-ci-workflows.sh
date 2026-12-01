@@ -657,8 +657,9 @@ if [ $# -eq 0 ]; then
   no_crash
   fixture load-deep 1
   must "FAIL: the check for the Claude action in other workflows crashed:"
+  # Linux's Psych raises on 0x_ and macOS's reads it as a string: either way other.yml fails.
   fixture load-integer 1
-  must "FAIL: other.yml: could not be loaded to check for the Claude action (ArgumentError)"
+  must "FAIL: other.yml: "
   fixture load-syntax-yaml 1
   must "FAIL: other.yaml: could not be loaded to check for the Claude action (Psych::SyntaxError)"
   fixture claude-second-job 1
