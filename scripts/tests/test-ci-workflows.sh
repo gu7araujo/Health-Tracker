@@ -5,10 +5,10 @@
 # test job's PR filter and MODE, the changes and ci-gate jobs, NUL-safe xargs, weekly/ci test-step
 # parity, the results upload on a red or retried run, the weekly failure and retry issue, the
 # simulator runtime step, step and job timeouts, action pinning, valid YAML, the Claude review's
-# pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every action
-# job, its one granted tool, the gh commands it denies, its claude_args' --setting-sources user, its
-# PR files step, CLAUDE.md copies, prompt and outcome step, and the @claude job's owner check and
-# checkout credentials.
+# pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every one of
+# its jobs, its one granted tool, the gh commands it denies, its claude_args' --setting-sources
+# user, its PR files step, CLAUDE.md copies, prompt and outcome step, and the @claude job's owner
+# check and checkout credentials.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -222,11 +222,11 @@ grep -qE "^ *if: env.MODE == '--full'( +#.*)? *\$" <<<"$runtime" ||
 # The AI review costs per run: draft PRs skip it. Fork PRs get no secrets, so they skip it too.
 # The @claude bot's and Dependabot's events skip it: the action refuses a bot actor without
 # allowed_bots (#126, #174). Parsed, not grepped: the line on another job would not guard this one (#175),
-# and every other job that runs the action needs it too (#184).
+# and every other job in the file needs it too: one could run the action or the secret by another
+# spelling (#184).
 ruby -ryaml -e '
   jobs = YAML.safe_load(File.read(ARGV[0]), aliases: true)["jobs"]
-  action = jobs.select { |_, j| (j["steps"] || []).any? { |s| s["uses"].to_s.start_with?("anthropics/claude-code-action@") } }
-  exit(jobs.dig("claude-review", "if") == ARGV[1] && action.values.all? { |j| j["if"] == ARGV[1] })
+  exit(jobs.key?("claude-review") && jobs.values.all? { |j| j["if"] == ARGV[1] })
 ' "$WORKFLOWS/claude-code-review.yml" \
   "github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'claude[bot]' && github.actor != 'dependabot[bot]'" ||
   fail "claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
@@ -479,6 +479,8 @@ if [ $# -eq 0 ]; then
   fixture review-decoy 1
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-second-job 1
+  must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
+  fixture review-reusable 1
   must "FAIL: claude-code-review.yml: the job must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow must run on pull_request only"
