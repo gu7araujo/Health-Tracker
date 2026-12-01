@@ -355,7 +355,7 @@ rm -f "$sample"
 # review step disables background tasks, so every agent runs and returns within the one result. Parsed,
 # not grepped: only the step's env: reaches the process, and an unknown with: input is ignored.
 ruby -ryaml -e '
-  steps = YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "claude-review", "steps") || []
+  steps = (YAML.safe_load(File.read(ARGV[0]), aliases: true) || {}).dig("jobs", "claude-review", "steps") || []
   step = steps.find { |s| s["name"] == "Run Claude Code Review" }
   exit(!step.nil? && (step["env"] || {})["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"].to_s == "1")
 ' "$WORKFLOWS/claude-code-review.yml" ||
@@ -398,6 +398,8 @@ if [ $# -eq 0 ]; then
       fail "fixture $dir: expected $2 FAIL line(s), all counted; got exit $status:"$'\n'"$out"
   }
   must() { grep -qF -- "$1" <<<"$out" || fail "fixture $dir: expected '$1', got:"$'\n'"$out"; }
+  # no_crash: a check fails with its FAIL line, not with a Ruby error.
+  no_crash() { ! grep -qE 'Error|-e:[0-9]' <<<"$out" || fail "fixture $dir: a check crashed instead of failing:"$'\n'"$out"; }
   fixture pass 0
   fixture xargs 4
   XARGS="FAIL: xargs needs -0 for a NUL-separated list: $tmp/xargs"
@@ -486,7 +488,9 @@ if [ $# -eq 0 ]; then
   fixture review-renamed 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   must "FAIL: claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
-  ! grep -qE 'Error|-e:[0-9]' <<<"$out" || fail "fixture $dir: a check crashed instead of failing:"$'\n'"$out"
+  no_crash
+  fixture review-empty 9
+  no_crash
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
   fixture claude-credentials 1
