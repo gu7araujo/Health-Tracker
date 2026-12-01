@@ -1,0 +1,4 @@
+# Must fail: the valid-YAML check reads .yml files only, so a .yaml that does not parse fails here
+# instead of going unchecked (#189).
+jobs:
+  review: {

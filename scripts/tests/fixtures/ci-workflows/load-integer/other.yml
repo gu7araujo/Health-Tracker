@@ -1,0 +1,10 @@
+# Must fail: some Psych versions raise a plain ArgumentError on 0x_, which GitHub reads as a string,
+# so the file would go unchecked for the Claude action, and so would every file after it (#189).
+on:
+  pull_request_target:
+env:
+  X: 0x_
+jobs:
+  review:
+    steps:
+      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
