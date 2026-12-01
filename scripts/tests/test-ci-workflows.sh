@@ -421,19 +421,17 @@ ruby -ryaml -e '
   exit(doc.is_a?(Hash) && doc["jobs"].is_a?(Hash) && doc["jobs"].keys == ["claude"])
 ' "$WORKFLOWS/claude.yml" ||
   fail "claude.yml: claude must be the file's only job"
-# Only the two guarded workflows above may spend the Claude token. Any other workflow, .yaml ones
-# included, fails when a job or step runs the action (any case or subpath) or a job passes secrets
-# to a reusable workflow, which could run it with them (#189). A file that parses but will not load
-# fails too, rather than going unchecked; a .yml that does not parse already failed above.
-while IFS= read -r line; do
-  fail "$line"
-done < <(ruby -ryaml -rdate -e '
-  runs_action = ->(n) { n["uses"].to_s.downcase.include?("anthropics/claude-code-action") }
-  Dir.glob(File.join(ARGV[0], "*.{yml,yaml}")).sort.each do |f|
-    name = File.basename(f)
+# Only the two guarded workflows above may run the Claude action. Any other workflow, .yaml ones
+# included, fails when a job or step runs it (any case or subpath, or the standalone base action) or
+# a job passes secrets to a reusable workflow, which could run it with them (#189). A file that parses
+# but will not load fails too, rather than going unchecked; a .yml that does not parse already failed
+# above. Other routes to the token are #200.
+if elsewhere="$(ruby -ryaml -rdate -e '
+  runs_action = ->(n) { n["uses"].to_s.match?(%r{anthropics/claude-code-(base-)?action}i) }
+  Dir.glob("*.{yml,yaml}", base: ARGV[0]).sort.each do |name|
     next if %w[claude.yml claude-code-review.yml].include?(name)
     begin
-      doc = YAML.safe_load(File.read(f), aliases: true, permitted_classes: [Date, Time])
+      doc = YAML.safe_load(File.read(File.join(ARGV[0], name)), aliases: true, permitted_classes: [Date, Time])
     rescue StandardError => e # Psych raises ArgumentError on scalars like 0x_
       puts "#{name}: could not be loaded to check for the Claude action (#{e.class})" unless e.is_a?(Psych::SyntaxError) && name.end_with?(".yml")
       next
@@ -443,7 +441,13 @@ done < <(ruby -ryaml -rdate -e '
     bad = jobs.values.grep(Hash).any? { |j| j.key?("secrets") || [j, *Array(j["steps"]).grep(Hash)].any?(&runs_action) }
     puts "#{name}: only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets" if bad
   end
-' "$WORKFLOWS")
+' "$WORKFLOWS")"; then
+  while IFS= read -r line; do
+    [ -z "$line" ] || fail "$line"
+  done <<<"$elsewhere"
+else
+  fail "the check for the Claude action in other workflows crashed:"$'\n'"$elsewhere"
+fi
 # The @claude job pushes with the Claude app token it sets in the remote URL. A checkout that persists
 # GITHUB_TOKEN's auth header has git send that header first, so pushes run as github-actions[bot]
 # (contents: read) and fail with 403; GITHUB_TOKEN's pushes would not trigger CI anyway.
@@ -644,6 +648,8 @@ if [ $# -eq 0 ]; then
   ELSEWHERE="only claude.yml and claude-code-review.yml may run anthropics/claude-code-action or pass a job secrets"
   fixture action-elsewhere 1
   must "FAIL: other.yaml: $ELSEWHERE"
+  fixture base-action-elsewhere 1
+  must "FAIL: other.yml: $ELSEWHERE"
   fixture secrets-elsewhere 1
   must "FAIL: other.yml: $ELSEWHERE"
   fixture load-symbol 1
@@ -708,12 +714,13 @@ if [ $# -eq 0 ]; then
   rel="scripts/tests/fixtures/ci-workflows/odd"
   mkdir -p "$odd/$rel"
   cp "$0" "$odd/scripts/tests/"
-  cp "$FIXTURES/pinning/unpinned.yml" "$FIXTURES/xargs/producer.yml" "$FIXTURES/xargs/split-line.yml" "$odd/$rel/"
+  cp "$FIXTURES/pinning/unpinned.yml" "$FIXTURES/xargs/producer.yml" "$FIXTURES/xargs/split-line.yml" "$FIXTURES/action-elsewhere/other.yaml" "$odd/$rel/"
   dir="odd (checkout at $odd)"
   out="$("$odd/scripts/tests/test-ci-workflows.sh" "$odd/$rel" 2>&1)"
   must "comment: $rel/unpinned.yml:6:"
   must "xargs -0): $rel/producer.yml:6:"
   must "NUL-separated list: $rel/split-line.yml:8:"
+  must "FAIL: other.yaml: only claude.yml"
 fi
 
 [ "$failures" -eq 0 ] || { printf '%s check(s) failed\n' "$failures"; exit 1; }
