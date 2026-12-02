@@ -577,6 +577,8 @@ if [ $# -eq 0 ]; then
   must "(wrong on: 'failure skipped skipped' 'success cancelled skipped' 'success success abandoned')"
   fixture gate-allow 1
   must "(wrong on: 'success success abandoned')"
+  fixture gate-step 1
+  must "(wrong on: no such step)"
   fixture claude 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job"
   must "FAIL: claude.yml: the job must"
