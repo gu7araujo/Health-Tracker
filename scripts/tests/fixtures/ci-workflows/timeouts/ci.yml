@@ -55,4 +55,4 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
+        run: for result in $RESULTS; do case "$result" in success | skipped) ;; *) exit 1 ;; esac; done
