@@ -132,7 +132,7 @@ CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same gate:
 | `changes` | every PR | `scripts/ci/docs-only.sh` decides whether the PR touches more than docs or agent config; `scripts/ci/app-changes.sh` whether it touches the app, its tests, the project or `--full`'s own scripts and settings |
 | `lint` (Linux) | every PR and push that does | format, lint, fitness, ShellCheck, actionlint |
 | `test` (macOS) | those PRs, drafts included; not Dependabot's | `scripts/quality --full` (~23–35 min) when `app-changes.sh` matches, `--fast` (~10–14 min) otherwise |
-| `ci-gate` | always | the check the ruleset requires; fails when `changes`, `lint` or `test` failed or was cancelled |
+| `ci-gate` | always | the check the ruleset requires; passes only when `changes`, `lint` and `test` each succeeded or were skipped |
 
 Pushes to `main` and the weekly schedule run `--full` (~23–35 min), so a UI flake shows up on `main`: file it as a `flaky-test` issue (rule 6).
 

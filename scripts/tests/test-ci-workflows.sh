@@ -124,14 +124,31 @@ grep -qE '^    needs: \[changes, lint\] *$' <<<"$test_job" || fail "ci.yml test 
 [ "$(tr -s ' \n' ' ' <<<"$test_if")" = " if: >- needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.actor != 'dependabot[bot]') " ] ||
   fail "ci.yml test job: if: must be needs.changes.outputs.code != 'false' && (<the Dependabot filter>)"
 # GitHub counts a skipped required job as passing, so the ruleset requires ci-gate alone: it always
-# runs and fails when a job it needs failed or was cancelled (skipped is fine: docs-only, Dependabot).
+# runs (if: always()) and needs every other job.
 ci_gate="$(awk '/^  ci-gate:/ { found = 1; next } found && /^  [a-z]/ { exit } found { print }' "$CI")"
 grep -qE '^    if: always\(\) *$' <<<"$ci_gate" || fail "ci.yml ci-gate job: needs if: always(), or a failed dependency skips it"
 grep -qE '^    needs: \[changes, lint, test\] *$' <<<"$ci_gate" || fail "ci.yml ci-gate job: needs: [changes, lint, test]"
-for result in failure cancelled; do
-  grep -qw "$result" <<<"$(grep -vE '^ *#' <<<"$ci_gate")" || fail "ci.yml ci-gate job: must fail when a job it needs is $result"
-done
-grep -qE '^[^#]*\) exit 1 ;; esac *$' <<<"$ci_gate" || fail "ci.yml ci-gate job: the failure/cancelled case must exit 1"
+# It passes only on success or skipped: GitHub can report other results, such as abandoned for a
+# test job cancelled while queued (#199). Runs the step reading the results with bash -e, GitHub's
+# default shell for a step without shell:.
+gate_run="$(ruby -ryaml -e '
+  steps = %w[jobs ci-gate steps].reduce(YAML.safe_load(File.read(ARGV[0]), aliases: true)) { |node, k| node[k] if node.is_a?(Hash) }
+  step = Array(steps).grep(Hash).find { |s| s["env"].is_a?(Hash) && s["env"]["RESULTS"] == "${{ join(needs.*.result, \x27 \x27) }}" }
+  print step["run"].to_s if step
+' "$CI")"
+wrong=""
+if [ -z "$gate_run" ]; then
+  wrong=" no such step"
+else
+  for results in 'success success success' 'success skipped skipped' 'success success skipped'; do
+    RESULTS="$results" bash -e -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
+  done
+  for results in 'failure skipped skipped' 'success cancelled skipped' 'success success abandoned'; do
+    ! RESULTS="$results" bash -e -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
+  done
+fi
+[ -z "$wrong" ] ||
+  fail "ci.yml ci-gate job: a step with RESULTS: \${{ join(needs.*.result, ' ') }} must exit 0 only when every result is success or skipped (wrong on:$wrong)"
 
 # test_steps <workflow>: the test job's steps, with the quality mode spelled --full (ci.yml's
 # --full-only condition dropped), without blank lines (ci.yml's test job is not its last) and
@@ -555,9 +572,13 @@ if [ $# -eq 0 ]; then
   fixture gate 3
   must "FAIL: ci.yml ci-gate job: needs if: always()"
   must "FAIL: ci.yml ci-gate job: needs: [changes, lint, test]"
-  must "FAIL: ci.yml ci-gate job: must fail when a job it needs is cancelled"
+  must "FAIL: ci.yml ci-gate job: a step with RESULTS: \${{ join(needs.*.result, ' ') }} must exit 0 only when every result is success or skipped (wrong on: 'success cancelled skipped' 'success success abandoned')"
   fixture gate-exit 1
-  must "FAIL: ci.yml ci-gate job: the failure/cancelled case must exit 1"
+  must "(wrong on: 'failure skipped skipped' 'success cancelled skipped' 'success success abandoned')"
+  fixture gate-allow 1
+  must "(wrong on: 'success success abandoned')"
+  fixture gate-step 1
+  must "(wrong on: no such step)"
   fixture claude 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job"
   must "FAIL: claude.yml: the job must"

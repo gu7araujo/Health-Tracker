@@ -1,5 +1,5 @@
-# Must fail only the exit check: ci-gate names failure and cancelled but only echoes them, so a red
-# lint or test still leaves the gate green.
+# Must fail only the results check: ci-gate names failure and cancelled but only echoes them, so a
+# red lint or test still leaves the gate green.
 on:
   pull_request:
     types: [opened, synchronize, reopened]

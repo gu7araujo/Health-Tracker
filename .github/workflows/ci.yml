@@ -143,8 +143,9 @@ jobs:
 
   ci-gate:
     # GitHub counts a skipped required job as passing, so requiring lint and test would pass a PR
-    # whose changes job crashed. The ruleset requires ci-gate instead: it always runs, and fails
-    # when a job it needs failed or was cancelled. Skipped is fine: docs-only PRs, Dependabot's test.
+    # whose changes job crashed. The ruleset requires ci-gate instead: it always runs, and passes
+    # only when every job it needs succeeded or was skipped (docs-only PRs, Dependabot's test).
+    # Any other result fails it, including abandoned for a test job cancelled while queued (#199).
     if: always()
     needs: [changes, lint, test]
     runs-on: ubuntu-24.04
@@ -155,4 +156,6 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "changes, lint, test: $RESULTS"
-          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done
