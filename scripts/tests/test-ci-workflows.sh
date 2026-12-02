@@ -129,21 +129,26 @@ ci_gate="$(awk '/^  ci-gate:/ { found = 1; next } found && /^  [a-z]/ { exit } f
 grep -qE '^    if: always\(\) *$' <<<"$ci_gate" || fail "ci.yml ci-gate job: needs if: always(), or a failed dependency skips it"
 grep -qE '^    needs: \[changes, lint, test\] *$' <<<"$ci_gate" || fail "ci.yml ci-gate job: needs: [changes, lint, test]"
 # It passes only on success or skipped: GitHub can report other results, such as abandoned for a
-# test job cancelled while queued (#199). Runs the step reading the results, as GitHub's bash would.
+# test job cancelled while queued (#199). Runs the step reading the results with bash -e, GitHub's
+# default shell for a step without shell:.
 gate_run="$(ruby -ryaml -e '
   steps = %w[jobs ci-gate steps].reduce(YAML.safe_load(File.read(ARGV[0]), aliases: true)) { |node, k| node[k] if node.is_a?(Hash) }
   step = Array(steps).grep(Hash).find { |s| s["env"].is_a?(Hash) && s["env"]["RESULTS"] == "${{ join(needs.*.result, \x27 \x27) }}" }
   print step["run"].to_s if step
-' "$CI" 2>/dev/null)"
+' "$CI")"
 wrong=""
-for results in 'success success success' 'success skipped skipped' 'success success skipped'; do
-  RESULTS="$results" bash --noprofile --norc -eo pipefail -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
-done
-for results in 'failure skipped skipped' 'success cancelled skipped' 'success success abandoned'; do
-  ! RESULTS="$results" bash --noprofile --norc -eo pipefail -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
-done
-[ -n "$gate_run" ] && [ -z "$wrong" ] ||
-  fail "ci.yml ci-gate job: a step with RESULTS: \${{ join(needs.*.result, ' ') }} must exit 0 only when every result is success or skipped (wrong on:${wrong:- no such step})"
+if [ -z "$gate_run" ]; then
+  wrong=" no such step"
+else
+  for results in 'success success success' 'success skipped skipped' 'success success skipped'; do
+    RESULTS="$results" bash -e -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
+  done
+  for results in 'failure skipped skipped' 'success cancelled skipped' 'success success abandoned'; do
+    ! RESULTS="$results" bash -e -c "$gate_run" >/dev/null 2>&1 || wrong="$wrong '$results'"
+  done
+fi
+[ -z "$wrong" ] ||
+  fail "ci.yml ci-gate job: a step with RESULTS: \${{ join(needs.*.result, ' ') }} must exit 0 only when every result is success or skipped (wrong on:$wrong)"
 
 # test_steps <workflow>: the test job's steps, with the quality mode spelled --full (ci.yml's
 # --full-only condition dropped), without blank lines (ci.yml's test job is not its last) and
