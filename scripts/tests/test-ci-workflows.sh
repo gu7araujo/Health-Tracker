@@ -8,9 +8,9 @@
 # pull_request-only trigger and skips (draft, fork, claude[bot], dependabot[bot]) on every one of
 # its jobs, its one granted tool, the gh commands it denies, its claude_args' --setting-sources
 # user, its PR files step, CLAUDE.md copies, prompt and outcome step, read from the review job's
-# parsed steps, no other step running the action, the @claude job's owner check and checkout
-# credentials, no other job in claude.yml, and no other workflow running the action or passing a job
-# secrets.
+# parsed steps, the review step and no other running the action, the @claude job's owner check
+# and checkout credentials, no other job in claude.yml, and no other workflow running the action or
+# passing a job secrets.
 # Usage: test-ci-workflows.sh [workflows dir]  (default: .github/workflows, which also runs the
 # checks on scripts/tests/fixtures/ci-workflows to prove they still catch what they are for).
 set -uo pipefail
@@ -291,11 +291,12 @@ read -r REVIEW_PROMPT <<'EOF'
 EOF
 # One parse prints, NUL-separated: whether the copy step sits right before the review, the PR files
 # step before it, and the outcome step right after it (id: claude-review); whether the review step has
-# background tasks off and the prompt above; whether no other step or job in the file runs the action,
-# whose claude_args would go unchecked (#189), also through a YAML alias of the review step; then the
-# review's claude_args, empty when it holds a line break the checks below would read one line at a
-# time or a control character such as the NUL that separates these fields, and the
-# outcome step's run.
+# background tasks off and the prompt above; whether the review step runs the action itself, not its
+# base action, since the checks here find it by name (#196), and no other step or job in the file
+# does, whose claude_args would go unchecked (#189), also through a YAML alias of the review step;
+# then the review's claude_args, empty when it holds a line break the checks below would read one
+# line at a time or a control character such as the NUL that separates these fields, and the outcome
+# step's run.
 # The action reads only the session's first result, and the review ran its agents in the background:
 # the session ended at "I'll wait for their results" with nothing reviewed (#62, PR #107's run). The
 # review step disables background tasks, so every agent runs and returns within the one result: only
@@ -338,7 +339,7 @@ EOF
     dig.(review, "id") == "claude-review" && after.equal?(only.(outcome["name"])) && after == outcome,
     dig.(review, "env", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS").to_s == "1",
     dig.(review, "with", "prompt") == ARGV[4],
-    actions.size <= 1 && actions.all? { |a| a.equal?(review) },
+    actions.size == 1 && actions[0].equal?(review) && review["uses"].to_s.match?(%r{\Aanthropics/claude-code-action@}i),
     dig.(review, "with", "claude_args").to_s.then { |a| a.match?(/[[:cntrl:]\u0085\u2028\u2029]/) ? "" : a },
     (after || {})["name"] == outcome["name"] ? after["run"].to_s : "",
   ].map { |v| "#{v}\0" }.join
@@ -354,7 +355,7 @@ EOF
 [ "$prompt_ok" = true ] ||
   fail "claude-code-review.yml: the review prompt must name the root AGENTS.md and the UI test rules' reach, ask for every step on every open PR, and point at the .review files"
 [ "$action_ok" = true ] ||
-  fail "claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  fail "claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already
 # run inside the checkout without a grant, and a bare one would let a prompt-injected PR comment read
 # outside it (the runner's environment, its token). The plugin grants its own gh commands, and each of
@@ -568,10 +569,10 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   fixture review-second-job 2
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-reusable 1
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
-  fixture review-renamed 8
+  fixture review-renamed 9
   must "FAIL: claude-code-review.yml: a claude-review job, and every job in the file, must skip draft and fork PRs and the claude[bot] and dependabot[bot] actors"
   must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
   must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
@@ -580,7 +581,7 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude-code-review.yml: the review prompt must name the root AGENTS.md"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
   no_crash
-  fixture review-empty 9
+  fixture review-empty 10
   no_crash
   fixture review-target 1
   must "FAIL: claude-code-review.yml: the workflow's only trigger must be pull_request"
@@ -596,8 +597,8 @@ if [ $# -eq 0 ]; then
   must "FAIL: claude.yml: the claude job needs a checkout, each with persist-credentials: false"
   no_crash
   # A decoy holding the right steps also holds the right prompt and claude_args, so those fail too
-  # (#189); a repeated key also leaves no background setting.
-  for spec in review-steps-decoy:6 review-steps-scalar:6 review-steps-linebreak:6 review-steps-duplicate:7 review-steps-duplicate-key:7; do
+  # (#189); a repeated key also leaves no background setting or pinned action.
+  for spec in review-steps-decoy:6 review-steps-scalar:6 review-steps-linebreak:6 review-steps-duplicate:8 review-steps-duplicate-key:8; do
     fixture "${spec%:*}" "${spec#*:}"
     must "FAIL: claude-code-review.yml: a 'CLAUDE.md for the review' step must copy"
     must "FAIL: claude-code-review.yml: a 'PR files for the review' step before the review"
@@ -632,9 +633,13 @@ if [ $# -eq 0 ]; then
   fixture review-steps-bare-dash 1
   must "FAIL: claude-code-review.yml: a 'Review outcome' step right after the review"
   fixture review-action-decoy 1
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
   fixture review-action-alias 1
-  must "FAIL: claude-code-review.yml: only the claude-review job's 'Run Claude Code Review' step may run anthropics/claude-code-action"
+  must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
+  for dir in review-uses review-uses-base; do
+    fixture "$dir" 1
+    must "FAIL: claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
+  done
   fixture review-args-multiline 2
   must "FAIL: claude-code-review.yml: claude_args needs an --allowedTools list"
   must "FAIL: claude-code-review.yml: claude_args needs --setting-sources user"
