@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/cloud-setup: it adds each third-party marketplace and installs every plugin
-# .claude/settings.json enables from one, a failed claude call warns but still exits 0, and
+# .claude/settings.json enables but swift-lsp, a failed claude call warns but still exits 0, and
 # pasted into a longer setup script it leaves the rest of that script running.
 set -uo pipefail
 
@@ -47,13 +47,13 @@ done
 awk '$2 == "install" { seen = 1 } $2 == "marketplace" && seen { bad = 1 } END { exit bad }' "$TMP/ok.log" ||
   fail "should add every marketplace before installing a plugin"
 
-# Drift: the installed plugins are exactly the ones settings.json enables
-# marketplace, except swift-lsp, which needs Xcode, so a cloud session goes without it.
+# Drift: the installed plugins are exactly the ones settings.json enables, except swift-lsp,
+# which needs Xcode, so a cloud session goes without it.
 installed="$(awk '$2 == "install" { print $3 }' "$TMP/ok.log" | sort)"
 enabled="$(jq -r '.enabledPlugins | to_entries[] | select(.value == true) | .key
   | select(. != "swift-lsp@claude-plugins-official")' "$ROOT/.claude/settings.json" | sort)"
 [ "$installed" = "$enabled" ] ||
-  fail "installed plugins should match settings.json's enabled third-party plugins; installed: $installed; enabled: $enabled"
+  fail "installed plugins should match settings.json's enabled plugins but swift-lsp; installed: $installed; enabled: $enabled"
 
 # A failed call warns and goes on, so the cloud session still starts (a non-zero setup script
 # stops it); the other plugin is still installed.
@@ -81,15 +81,16 @@ code=$?
 [ "$code" -eq 0 ] || fail "without claude should still exit 0, got $code"
 [[ "$err" == *"claude is not on PATH"* ]] || fail "without claude should warn that it is not on PATH, got: $err"
 
-# Pasted into a longer setup script, with and without claude: it still installs, the lines after
-# it still run, and its shell options stay inside it.
-paste() {
+# Pasted into a longer setup script, with and without claude: the lines after it still run and its
+# shell options stay inside it; with claude it still installs. The child shell first clears
+# this test's own set -uo pipefail, which an exported SHELLOPTS would carry into it.
+run_pasted() {
   (cd "$TMP" && FAKE_CLAUDE_LOG="$TMP/paste.log" PATH="$1" "$BASH" -c \
-    'source "$1" 2>/dev/null >/dev/null; [[ $- == *u* ]] && echo "set -u leaked"
+    'set +uo pipefail; source "$1" 2>/dev/null >/dev/null; [[ $- == *u* ]] && echo "set -u leaked"
      shopt -qo pipefail && echo "pipefail leaked"; echo after' _ "$ROOT/scripts/cloud-setup")
 }
 for path in "$TMP/bin" "$TMP/empty"; do
-  after="$(paste "$path")"
+  after="$(run_pasted "$path")"
   [ "$after" = "after" ] || fail "pasted with PATH=$path, it should let the rest of the setup script run, got: $after"
 done
 [ "$(grep -c '^plugin install ' "$TMP/paste.log")" -eq 2 ] || fail "pasted, it should still install both plugins"

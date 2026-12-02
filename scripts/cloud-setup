@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs the third-party Claude Code plugins .claude/settings.json enables, for a cloud session.
+# Installs the Claude Code plugins .claude/settings.json enables, all from third-party marketplaces
+# but swift-lsp, for a cloud session.
 # A cloud session installs no plugin from the repo's settings and has none of the user's
 # marketplaces, so without this the plugins stay uninstalled. Paste this file into the cloud
 # environment's setup script, which runs before Claude Code starts (a SessionStart hook runs after
