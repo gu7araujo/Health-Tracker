@@ -47,11 +47,11 @@ done
 awk '$2 == "install" { seen = 1 } $2 == "marketplace" && seen { bad = 1 } END { exit bad }' "$TMP/ok.log" ||
   fail "should add every marketplace before installing a plugin"
 
-# Drift: the installed plugins are exactly the ones settings.json enables from a third-party
-# marketplace. claude-plugins-official's (swift-lsp) need Xcode, so a cloud session goes without them.
+# Drift: the installed plugins are exactly the ones settings.json enables
+# marketplace, except swift-lsp, which needs Xcode, so a cloud session goes without it.
 installed="$(awk '$2 == "install" { print $3 }' "$TMP/ok.log" | sort)"
 enabled="$(jq -r '.enabledPlugins | to_entries[] | select(.value == true) | .key
-  | select(endswith("@claude-plugins-official") | not)' "$ROOT/.claude/settings.json" | sort)"
+  | select(. != "swift-lsp@claude-plugins-official")' "$ROOT/.claude/settings.json" | sort)"
 [ "$installed" = "$enabled" ] ||
   fail "installed plugins should match settings.json's enabled third-party plugins; installed: $installed; enabled: $enabled"
 
@@ -81,9 +81,17 @@ code=$?
 [ "$code" -eq 0 ] || fail "without claude should still exit 0, got $code"
 [[ "$err" == *"claude is not on PATH"* ]] || fail "without claude should warn that it is not on PATH, got: $err"
 
-# Pasted into a longer setup script: the lines after it still run, and its shell options stay inside it.
-after="$(cd "$TMP" && FAKE_CLAUDE_LOG="$TMP/paste.log" PATH="$TMP/bin" "$BASH" -c \
-  'source "$1" 2>/dev/null >/dev/null; [[ $- == *u* ]] && echo "set -u leaked"; echo after' _ "$ROOT/scripts/cloud-setup")"
-[ "$after" = "after" ] || fail "pasted, it should let the rest of the setup script run, got: $after"
+# Pasted into a longer setup script, with and without claude: it still installs, the lines after
+# it still run, and its shell options stay inside it.
+paste() {
+  (cd "$TMP" && FAKE_CLAUDE_LOG="$TMP/paste.log" PATH="$1" "$BASH" -c \
+    'source "$1" 2>/dev/null >/dev/null; [[ $- == *u* ]] && echo "set -u leaked"
+     shopt -qo pipefail && echo "pipefail leaked"; echo after' _ "$ROOT/scripts/cloud-setup")
+}
+for path in "$TMP/bin" "$TMP/empty"; do
+  after="$(paste "$path")"
+  [ "$after" = "after" ] || fail "pasted with PATH=$path, it should let the rest of the setup script run, got: $after"
+done
+[ "$(grep -c '^plugin install ' "$TMP/paste.log")" -eq 2 ] || fail "pasted, it should still install both plugins"
 
 [ "$failures" -eq 0 ]

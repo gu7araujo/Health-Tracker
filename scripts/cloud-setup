@@ -6,7 +6,7 @@
 # plugins load, too late). The body runs in a subshell, so its options and exit stay inside it and
 # the rest of the setup script still runs.
 # Never fails: a non-zero setup script stops the session from starting, so a failed call only warns.
-# claude-plugins-official's plugins (swift-lsp) need Xcode, so a cloud session goes without them.
+# swift-lsp, the one plugin it leaves out, needs Xcode, so a cloud session goes without it.
 # Usage: scripts/cloud-setup. Exit code: always 0.
 (
   set -uo pipefail
