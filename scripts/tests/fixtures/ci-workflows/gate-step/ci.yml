@@ -1,5 +1,5 @@
 # Must fail only the results check: no ci-gate step reads RESULTS: ${{ join(needs.*.result, ' ') }},
-# so the check reports the step missing instead of listing every sample.
+# so the check reports no such step, not the must-fail samples that an empty run passes.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
