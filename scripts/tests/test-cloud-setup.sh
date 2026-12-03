@@ -18,8 +18,10 @@ fail() {
 # A fake claude on PATH: logs each call's arguments, and fails when FAKE_CLAUDE_FAIL matches them.
 # Like the real one, it refuses `plugin install X@Y` unless marketplace Y was added. A marketplace's
 # name is the `name` in its repo's .claude-plugin/marketplace.json, so the case below maps each repo
-# to it; adding an unknown repo fails, so a new marketplace needs its line there.
-# Only bash and this fake are on PATH, so it uses builtins: an added name is a marker file by its log.
+# to it; adding an unknown repo fails, so a new marketplace needs its line there. Nothing checks that
+# line against the repo's real marketplace.json: copy the name from there, not from the plugin id.
+# Only bash and this fake are on PATH, so it uses builtins: an added marketplace and an installed
+# plugin each leave a marker file next to its log.
 mkdir -p "$TMP/bin"
 cat >"$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
@@ -30,10 +32,11 @@ case "$*" in
     case "$4" in
       AvdLee/Swift-Concurrency-Agent-Skill) name=swift-concurrency-agent-skill ;;
       AvdLee/Swift-Testing-Agent-Skill) name=swift-testing-agent-skill ;;
-      *) exit 1 ;;
+      *) echo "fake claude: add $4 to the marketplace map in test-cloud-setup.sh" >&2 && exit 1 ;;
     esac
     : >"$FAKE_CLAUDE_LOG.marketplace.$name" ;;
-  "plugin install "*@*) [ -e "$FAKE_CLAUDE_LOG.marketplace.${3#*@}" ] ;;
+  "plugin install "*@*)
+    [ -e "$FAKE_CLAUDE_LOG.marketplace.${3#*@}" ] && : >"$FAKE_CLAUDE_LOG.installed.$3" ;;
 esac
 EOF
 chmod +x "$TMP/bin/claude"
@@ -80,7 +83,8 @@ code=$?
 grep -qxF "plugin install swift-testing-expert@swift-testing-agent-skill" "$TMP/fail.log" ||
   fail "a failed install should not stop the next one"
 
-# A failed marketplace add warns the same way, and the installs still run.
+# A failed marketplace add warns the same way, and the installs still run. The plugin from that
+# marketplace then fails to install, as one whose marketplace is missing from marketplaces would.
 err="$(run "$TMP/fail-add.log" "AvdLee/Swift-Concurrency-Agent-Skill")"
 code=$?
 [ "$code" -eq 0 ] || fail "a failed marketplace add should still exit 0, got $code"
@@ -88,18 +92,10 @@ code=$?
   fail "a failed marketplace add should name the repo in a warning, got: $err"
 [ "$(grep -c '^plugin install ' "$TMP/fail-add.log")" -eq 2 ] ||
   fail "a failed marketplace add should not stop the installs"
-
-# A plugin whose marketplace is missing from marketplaces fails to install: here a copy of the
-# script without the swift-concurrency repo warns for that plugin and still installs the other.
-sed 's|(AvdLee/Swift-Concurrency-Agent-Skill |(|' "$ROOT/scripts/cloud-setup" >"$TMP/no-marketplace"
-grep -q 'AvdLee/Swift-Concurrency-Agent-Skill' "$TMP/no-marketplace" &&
-  fail "the copy should drop the swift-concurrency marketplace"
-err="$({ (cd "$TMP" && FAKE_CLAUDE_LOG="$TMP/no-marketplace.log" PATH="$TMP/bin" \
-  "$BASH" "$TMP/no-marketplace" >/dev/null); } 2>&1)"
 [[ "$err" == *"could not install plugin swift-concurrency@swift-concurrency-agent-skill"* ]] ||
   fail "a plugin without its marketplace should fail to install, got: $err"
-[[ "$err" != *"swift-testing-expert"* ]] ||
-  fail "a plugin with its marketplace should still install, got: $err"
+[ -e "$TMP/fail-add.log.installed.swift-testing-expert@swift-testing-agent-skill" ] ||
+  fail "a plugin with its marketplace should still install"
 
 # Without claude on PATH (an empty dir, so no claude anywhere is found): the script's own warning, exit 0.
 mkdir -p "$TMP/empty"
@@ -120,6 +116,8 @@ for path in "$TMP/bin" "$TMP/empty"; do
   after="$(run_pasted "$path")"
   [ "$after" = "after" ] || fail "pasted with PATH=$path, it should let the rest of the setup script run, got: $after"
 done
-[ "$(grep -c '^plugin install ' "$TMP/paste.log")" -eq 2 ] || fail "pasted, it should still install both plugins"
+for plugin in swift-concurrency@swift-concurrency-agent-skill swift-testing-expert@swift-testing-agent-skill; do
+  [ -e "$TMP/paste.log.installed.$plugin" ] || fail "pasted, it should still install $plugin"
+done
 
 [ "$failures" -eq 0 ]
