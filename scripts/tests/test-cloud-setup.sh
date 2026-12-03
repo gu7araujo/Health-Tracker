@@ -32,7 +32,7 @@ case "$*" in
     case "$4" in
       AvdLee/Swift-Concurrency-Agent-Skill) name=swift-concurrency-agent-skill ;;
       AvdLee/Swift-Testing-Agent-Skill) name=swift-testing-agent-skill ;;
-      *) echo "fake claude: add $4 to the marketplace map in test-cloud-setup.sh" >&2 && exit 1 ;;
+      *) echo "fake claude: add $4 to the marketplace map in test-cloud-setup.sh" >&2; exit 1 ;;
     esac
     : >"$FAKE_CLAUDE_LOG.marketplace.$name" ;;
   "plugin install "*@*)
@@ -80,7 +80,7 @@ code=$?
 [ "$code" -eq 0 ] || fail "a failed install should still exit 0, got $code"
 [[ "$err" == *"swift-concurrency@swift-concurrency-agent-skill"* ]] ||
   fail "a failed install should name the plugin in a warning, got: $err"
-grep -qxF "plugin install swift-testing-expert@swift-testing-agent-skill" "$TMP/fail.log" ||
+[ -e "$TMP/fail.log.installed.swift-testing-expert@swift-testing-agent-skill" ] ||
   fail "a failed install should not stop the next one"
 
 # A failed marketplace add warns the same way, and the installs still run. The plugin from that
@@ -116,7 +116,7 @@ for path in "$TMP/bin" "$TMP/empty"; do
   after="$(run_pasted "$path")"
   [ "$after" = "after" ] || fail "pasted with PATH=$path, it should let the rest of the setup script run, got: $after"
 done
-for plugin in swift-concurrency@swift-concurrency-agent-skill swift-testing-expert@swift-testing-agent-skill; do
+for plugin in $enabled; do
   [ -e "$TMP/paste.log.installed.$plugin" ] || fail "pasted, it should still install $plugin"
 done
 
