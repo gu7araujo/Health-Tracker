@@ -101,6 +101,18 @@ struct WorkoutTests {
         #expect(decoded.duration.minutes == 300)
     }
 
+    @Test("Legacy bare integers below the old enum's range are clamped to 1")
+    func duration_decodesNegativeLegacyValue_clampsTo1() throws {
+        let json = """
+        { "id": "\(UUID().uuidString)", "description": "Legacy", "duration": -5 }
+        """
+        let data = try #require(json.data(using: .utf8))
+
+        let decoded = try JSONDecoder().decode(Workout.self, from: data)
+
+        #expect(decoded.duration.minutes == 1)
+    }
+
     @Test func duration_sumMultipleDurations() {
         let durations = [
             Workout.Duration(minutes: 15),

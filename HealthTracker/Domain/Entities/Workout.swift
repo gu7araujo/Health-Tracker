@@ -105,18 +105,17 @@ extension Workout.Duration: Codable {
 
         // Try to decode as Int (old enum format: raw value 0-6)
         if let legacyValue = try? container.decode(Int.self) {
-            // Map legacy enum raw values to actual minutes
-            let actualMinutes: Int = switch legacyValue {
-            case 0: 15 // fifteenMin
-            case 1: 30 // thirtyMin
-            case 2: 60 // oneHour
-            case 3: 90 // oneHourThirty
-            case 4: 10 // tenMin
-            case 5: 40 // fortyMin
-            case 6: 120 // twoHours
-            default: legacyValue // Already actual minutes (>=7)
-            }
-            self.init(minutes: actualMinutes)
+            // Minutes for each legacy enum raw value; any other Int is already minutes (>=7)
+            let legacyMinutes = [
+                0: 15, // fifteenMin
+                1: 30, // thirtyMin
+                2: 60, // oneHour
+                3: 90, // oneHourThirty
+                4: 10, // tenMin
+                5: 40, // fortyMin
+                6: 120 // twoHours
+            ]
+            self.init(minutes: legacyMinutes[legacyValue] ?? legacyValue)
             return
         }
 
