@@ -77,28 +77,22 @@ struct WorkoutTests {
         #expect(decoded.duration.minutes == expectedMinutes)
     }
 
-    @Test("Legacy bare integers of 7+ are treated as literal minutes")
-    func duration_decodesLegacyValueAboveSix_asLiteralMinutes() throws {
+    @Test("Legacy bare integers outside 0-6 are literal minutes, clamped to 1...300", arguments: [
+        (-5, 1),
+        (-1, 1),
+        (7, 7),
+        (45, 45),
+        (500, 300)
+    ])
+    func duration_decodesLegacyValueOutsideEnumRange_asClampedMinutes(rawValue: Int, expectedMinutes: Int) throws {
         let json = """
-        { "id": "\(UUID().uuidString)", "description": "Legacy", "duration": 45 }
+        { "id": "\(UUID().uuidString)", "description": "Legacy", "duration": \(rawValue) }
         """
         let data = try #require(json.data(using: .utf8))
 
         let decoded = try JSONDecoder().decode(Workout.self, from: data)
 
-        #expect(decoded.duration.minutes == 45)
-    }
-
-    @Test("Legacy bare integers above the max are clamped to 300")
-    func duration_decodesLegacyValueAboveMax_clampsTo300() throws {
-        let json = """
-        { "id": "\(UUID().uuidString)", "description": "Legacy", "duration": 500 }
-        """
-        let data = try #require(json.data(using: .utf8))
-
-        let decoded = try JSONDecoder().decode(Workout.self, from: data)
-
-        #expect(decoded.duration.minutes == 300)
+        #expect(decoded.duration.minutes == expectedMinutes)
     }
 
     @Test func duration_sumMultipleDurations() {

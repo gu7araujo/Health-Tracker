@@ -1,21 +1,6 @@
 [
   {
     "violation": {
-      "ruleDescription": "Complexity of function bodies should be limited.",
-      "ruleName": "Cyclomatic Complexity",
-      "ruleIdentifier": "cyclomatic_complexity",
-      "location": {
-        "character": 5,
-        "file": "HealthTracker/Domain/Entities/Workout.swift",
-        "line": 103
-      },
-      "reason": "Function should have complexity 8 or less; currently complexity is 9",
-      "severity": "warning"
-    },
-    "text": "    init(from decoder: Decoder) throws {"
-  },
-  {
-    "violation": {
       "ruleIdentifier": "closure_body_length",
       "severity": "error",
       "location": {
