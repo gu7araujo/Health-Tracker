@@ -82,8 +82,8 @@ struct LogMoodIntentTests {
 
         intent.registerUndo(on: undoManager, useCase: useCase, change: change)
 
-        // Registering opens an undo group on its own (groupsByEvent), and with no run loop to close it, it
-        // stays open. An empty closed group still counts for canUndo, so the open group is the only sign.
+        // With groupsByEvent, a registration opens a group that stays open until the run loop turns, so
+        // groupingLevel shows whether anything was registered (canUndo can't: an empty closed group counts).
         // Nothing changed, so the system must not offer an Undo that does nothing.
         #expect(undoManager.groupingLevel == 0)
     }
