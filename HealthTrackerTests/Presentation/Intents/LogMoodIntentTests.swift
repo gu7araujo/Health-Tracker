@@ -72,6 +72,23 @@ struct LogMoodIntentTests {
         #expect(mockRepository.saveDayDataCalledWith == nil)
     }
 
+    @Test func registerUndo_sameMoodAsBefore_registersNoUndo() {
+        let intent = makeIntent(mood: .good)
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = RecordedDayData(
+            DayData(date: TestDataBuilder.fixedDate, mood: .good)
+        )
+        let change = intent.run(with: useCase, on: TestDataBuilder.fixedDate)
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+
+        undoManager.beginUndoGrouping()
+        intent.registerUndo(on: undoManager, useCase: useCase, change: change)
+        undoManager.endUndoGrouping()
+
+        // Nothing changed, so the system must not offer an Undo that does nothing
+        #expect(!undoManager.canUndo)
+    }
+
     @Test func registerUndo_withNoPriorMood_dropsTheNowEmptyDay() throws {
         let intent = makeIntent(mood: .neutral)
         let change = intent.run(with: useCase, on: TestDataBuilder.fixedDate)
