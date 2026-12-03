@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/cloud-setup: it adds each third-party marketplace and installs every plugin
-# .claude/settings.json enables but swift-lsp, a failed claude call warns but still exits 0, and
-# pasted into a longer setup script it leaves the rest of that script running.
+# .claude/settings.json enables but swift-lsp, each plugin's marketplace is in its list, a failed
+# claude call warns but still exits 0, and pasted into a longer setup script it leaves the rest of
+# that script running.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,11 +16,25 @@ fail() {
 }
 
 # A fake claude on PATH: logs each call's arguments, and fails when FAKE_CLAUDE_FAIL matches them.
+# Like the real one, it refuses `plugin install X@Y` unless marketplace Y was added. A marketplace's
+# name is the `name` in its repo's .claude-plugin/marketplace.json, so the case below maps each repo
+# to it; adding an unknown repo fails, so a new marketplace needs its line there.
+# Only bash and this fake are on PATH, so it uses builtins: an added name is a marker file by its log.
 mkdir -p "$TMP/bin"
 cat >"$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$FAKE_CLAUDE_LOG"
-[ -z "${FAKE_CLAUDE_FAIL:-}" ] || [[ "$*" != *"$FAKE_CLAUDE_FAIL"* ]]
+[ -z "${FAKE_CLAUDE_FAIL:-}" ] || [[ "$*" != *"$FAKE_CLAUDE_FAIL"* ]] || exit 1
+case "$*" in
+  "plugin marketplace add "*)
+    case "$4" in
+      AvdLee/Swift-Concurrency-Agent-Skill) name=swift-concurrency-agent-skill ;;
+      AvdLee/Swift-Testing-Agent-Skill) name=swift-testing-agent-skill ;;
+      *) exit 1 ;;
+    esac
+    : >"$FAKE_CLAUDE_LOG.marketplace.$name" ;;
+  "plugin install "*@*) [ -e "$FAKE_CLAUDE_LOG.marketplace.${3#*@}" ] ;;
+esac
 EOF
 chmod +x "$TMP/bin/claude"
 ln -s "$BASH" "$TMP/bin/bash"
@@ -73,6 +88,18 @@ code=$?
   fail "a failed marketplace add should name the repo in a warning, got: $err"
 [ "$(grep -c '^plugin install ' "$TMP/fail-add.log")" -eq 2 ] ||
   fail "a failed marketplace add should not stop the installs"
+
+# A plugin whose marketplace is missing from marketplaces fails to install: here a copy of the
+# script without the swift-concurrency repo warns for that plugin and still installs the other.
+sed 's|(AvdLee/Swift-Concurrency-Agent-Skill |(|' "$ROOT/scripts/cloud-setup" >"$TMP/no-marketplace"
+grep -q 'AvdLee/Swift-Concurrency-Agent-Skill' "$TMP/no-marketplace" &&
+  fail "the copy should drop the swift-concurrency marketplace"
+err="$({ (cd "$TMP" && FAKE_CLAUDE_LOG="$TMP/no-marketplace.log" PATH="$TMP/bin" \
+  "$BASH" "$TMP/no-marketplace" >/dev/null); } 2>&1)"
+[[ "$err" == *"could not install plugin swift-concurrency@swift-concurrency-agent-skill"* ]] ||
+  fail "a plugin without its marketplace should fail to install, got: $err"
+[[ "$err" != *"swift-testing-expert"* ]] ||
+  fail "a plugin with its marketplace should still install, got: $err"
 
 # Without claude on PATH (an empty dir, so no claude anywhere is found): the script's own warning, exit 0.
 mkdir -p "$TMP/empty"
