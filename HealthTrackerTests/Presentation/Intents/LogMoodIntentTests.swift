@@ -72,7 +72,7 @@ struct LogMoodIntentTests {
         #expect(mockRepository.saveDayDataCalledWith == nil)
     }
 
-    @Test func registerUndo_sameMoodAsBefore_registersNoUndo() {
+    @Test func registerUndo_withSameMood_registersNoUndo() {
         let intent = makeIntent(mood: .good)
         mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = RecordedDayData(
             DayData(date: TestDataBuilder.fixedDate, mood: .good)
