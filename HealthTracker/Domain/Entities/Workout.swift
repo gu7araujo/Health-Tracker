@@ -105,7 +105,7 @@ extension Workout.Duration: Codable {
 
         // Try to decode as Int (old enum format: raw value 0-6)
         if let legacyValue = try? container.decode(Int.self) {
-            // Minutes for each legacy enum raw value; any other Int is already minutes (>=7)
+            // Minutes for each legacy enum raw value; any other Int is literal minutes, clamped by init(minutes:)
             let legacyMinutes = [
                 0: 15, // fifteenMin
                 1: 30, // thirtyMin
