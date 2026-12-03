@@ -48,8 +48,10 @@ struct LogMoodIntent: AppIntent, UndoableIntent {
     }
 
     /// Restores the previous mood (or none) only if this intent's mood is still set, so a later choice is kept.
+    /// Registers nothing when the mood was already set, so the system offers no Undo that does nothing.
     @MainActor
     func registerUndo(on undoManager: UndoManager?, useCase: UpdateDayDataUseCase, change: DayDataChange) {
+        guard change.after != change.before else { return }
         useCase.registerUndo(on: undoManager, for: change.after.date) {
             if $0.mood == change.after.mood { $0.mood = change.before.mood }
         }
