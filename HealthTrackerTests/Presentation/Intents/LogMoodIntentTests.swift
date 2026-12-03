@@ -79,14 +79,13 @@ struct LogMoodIntentTests {
         )
         let change = intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         let undoManager = UndoManager()
-        undoManager.groupsByEvent = false
 
-        undoManager.beginUndoGrouping()
         intent.registerUndo(on: undoManager, useCase: useCase, change: change)
-        undoManager.endUndoGrouping()
 
-        // Nothing changed, so the system must not offer an Undo that does nothing
-        #expect(!undoManager.canUndo)
+        // Registering opens an undo group on its own (groupsByEvent), and with no run loop to close it, it
+        // stays open. An empty closed group still counts for canUndo, so the open group is the only sign.
+        // Nothing changed, so the system must not offer an Undo that does nothing.
+        #expect(undoManager.groupingLevel == 0)
     }
 
     @Test func registerUndo_withNoPriorMood_dropsTheNowEmptyDay() throws {
