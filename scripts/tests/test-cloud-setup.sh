@@ -40,6 +40,8 @@ case "$*" in
 esac
 EOF
 chmod +x "$TMP/bin/claude"
+# A value exported in the developer's shell would fail calls in a run that sets none.
+unset FAKE_CLAUDE_FAIL
 ln -s "$BASH" "$TMP/bin/bash"
 
 # run <log> [fail pattern]: runs the script from $TMP with the fake claude; prints stderr.
@@ -74,28 +76,41 @@ enabled="$(jq -r '.enabledPlugins | to_entries[] | select(.value == true) | .key
   fail "installed plugins should match settings.json's enabled plugins but swift-lsp; installed: $installed; enabled: $enabled"
 
 # A failed call warns and goes on, so the cloud session still starts (a non-zero setup script
-# stops it); the other plugin is still installed.
-err="$(run "$TMP/fail.log" "swift-concurrency@")"
-code=$?
-[ "$code" -eq 0 ] || fail "a failed install should still exit 0, got $code"
-[[ "$err" == *"swift-concurrency@swift-concurrency-agent-skill"* ]] ||
-  fail "a failed install should name the plugin in a warning, got: $err"
-[ -e "$TMP/fail.log.installed.swift-testing-expert@swift-testing-agent-skill" ] ||
-  fail "a failed install should not stop the next one"
+# stops it). Each plugin fails in turn, so a loop that stops after its first failure is caught
+# whatever the order: every other plugin is still installed.
+for failed in $enabled; do
+  err="$(run "$TMP/fail-$failed.log" "$failed")"
+  code=$?
+  [ "$code" -eq 0 ] || fail "a failed install of $failed should still exit 0, got $code"
+  [[ "$err" == *"could not install plugin $failed"* ]] ||
+    fail "a failed install should name the plugin in a warning, got: $err"
+  for plugin in $enabled; do
+    [ "$plugin" = "$failed" ] || [ -e "$TMP/fail-$failed.log.installed.$plugin" ] ||
+      fail "a failed install of $failed should not stop installing $plugin"
+  done
+done
 
-# A failed marketplace add warns the same way, and the installs still run. The plugin from that
-# marketplace then fails to install, as one whose marketplace is missing from marketplaces would.
-err="$(run "$TMP/fail-add.log" "AvdLee/Swift-Concurrency-Agent-Skill")"
-code=$?
-[ "$code" -eq 0 ] || fail "a failed marketplace add should still exit 0, got $code"
-[[ "$err" == *"AvdLee/Swift-Concurrency-Agent-Skill"* ]] ||
-  fail "a failed marketplace add should name the repo in a warning, got: $err"
-[ "$(grep -c '^plugin install ' "$TMP/fail-add.log")" -eq 2 ] ||
-  fail "a failed marketplace add should not stop the installs"
-[[ "$err" == *"could not install plugin swift-concurrency@swift-concurrency-agent-skill"* ]] ||
-  fail "a plugin without its marketplace should fail to install, got: $err"
-[ -e "$TMP/fail-add.log.installed.swift-testing-expert@swift-testing-agent-skill" ] ||
-  fail "a plugin with its marketplace should still install"
+# A failed marketplace add warns the same way, and the installs still run. The plugins from that
+# marketplace then fail to install, as one whose marketplace is missing from marketplaces would.
+# Each marketplace fails in turn, as each plugin does above.
+for repo in $(awk '$2 == "marketplace" { print $4 }' "$TMP/ok.log"); do
+  log="$TMP/fail-add-${repo//\//_}.log"
+  err="$(run "$log" "marketplace add $repo")"
+  code=$?
+  [ "$code" -eq 0 ] || fail "a failed add of $repo should still exit 0, got $code"
+  [[ "$err" == *"could not add marketplace $repo"* ]] ||
+    fail "a failed marketplace add should name the repo in a warning, got: $err"
+  for plugin in $enabled; do
+    grep -qxF "plugin install $plugin" "$log" ||
+      { fail "a failed add of $repo should not stop installing $plugin"; continue; }
+    if [ -e "$log.marketplace.${plugin#*@}" ]; then
+      [ -e "$log.installed.$plugin" ] || fail "with $repo missing, $plugin should still install"
+    else
+      [[ "$err" == *"could not install plugin $plugin"* ]] ||
+        fail "with $repo missing, $plugin should fail to install, got: $err"
+    fi
+  done
+done
 
 # Without claude on PATH (an empty dir, so no claude anywhere is found): the script's own warning, exit 0.
 mkdir -p "$TMP/empty"
