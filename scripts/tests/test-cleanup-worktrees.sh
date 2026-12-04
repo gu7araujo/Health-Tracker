@@ -17,10 +17,12 @@ fail() {
 }
 
 # Stub gh: `gh api repos/.../commits/<sha>/pulls --jq <filter>` answers from $PULLS/<sha>.json, and
-# like the real one prints an error body and exits 1 for a commit GitHub does not have.
+# like the real one prints an error body and exits 1 for a commit GitHub does not have. It answers only in
+# the main checkout: gh reads the repo from the current folder, which --apply may have just removed.
 mkdir -p "$TMP/bin" "$TMP/pulls"
 cat >"$TMP/bin/gh" <<'EOF'
 #!/bin/sh
+[ -d .git ] || exit 1
 sha="${2%/pulls}"
 file="$PULLS/${sha##*/}.json"
 [ -f "$file" ] || { echo '{"message":"No commit found"}'; exit 1; }
@@ -37,21 +39,26 @@ git init -q -b main "$TMP/repo"
 cd "$TMP/repo" || exit 1
 git config user.name t
 git config user.email t@example.com
+git config commit.gpgsign false
 git commit -q --allow-empty -m init
 git remote add origin "$TMP/origin.git"
 git push -q origin main
 
 # Each worktree has a commit on no remote branch, as after a squash merge, a deleted branch and a prune.
-for name in merged closed unpushed; do
+for name in merged stacked closed unpushed; do
   git worktree add -q -b "$name" "$TMP/wt-$name"
   git -C "$TMP/wt-$name" commit -q --allow-empty -m "$name"
 done
-echo '[{"merged_at":"2026-11-20T18:14:19Z"}]' >"$TMP/pulls/$(git rev-parse merged).json"
-echo '[{"merged_at":null}]' >"$TMP/pulls/$(git rev-parse closed).json"
+merged_at='"merged_at":"2026-11-20T18:14:19Z"'
+echo "[{$merged_at,\"base\":{\"ref\":\"main\"}}]" >"$TMP/pulls/$(git rev-parse merged).json"
+echo "[{$merged_at,\"base\":{\"ref\":\"other\"}}]" >"$TMP/pulls/$(git rev-parse stacked).json"
+echo '[{"merged_at":null,"base":{"ref":"main"}}]' >"$TMP/pulls/$(git rev-parse closed).json"
 
+cd "$TMP/wt-merged" || exit 1
 out="$(HOME="$TMP" PULLS="$TMP/pulls" PATH="$TMP/bin:$PATH" "$CLEANUP" 2>&1)" ||
   fail "dry run should exit 0, got: $out"
 grep -q "^  remove .*/wt-merged$" <<<"$out" || fail "should remove a worktree whose PR was squash-merged, got: $out"
+grep -q "^  KEEP  .*/wt-stacked " <<<"$out" || fail "should keep a worktree merged into a branch other than main, got: $out"
 grep -q "^  KEEP  .*/wt-closed " <<<"$out" || fail "should keep a worktree whose PR was not merged, got: $out"
 grep -q "^  KEEP  .*/wt-unpushed " <<<"$out" || fail "should keep a worktree GitHub has no commit for, got: $out"
 

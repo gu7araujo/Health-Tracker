@@ -21,8 +21,12 @@ main="$(worktrees | sed -n 1p)"
 kept=("$main")
 
 # A squash merge leaves the branch's own commits off main, so ask GitHub. An error counts as not merged.
+# gh runs in the main checkout because --apply may have removed the current folder.
 in_merged_pr() {
-  [ "$(gh api "repos/{owner}/{repo}/commits/$(git -C "$1" rev-parse HEAD)/pulls" --jq 'any(.merged_at)' 2>/dev/null)" = true ]
+  local sha
+  sha="$(git -C "$1" rev-parse --verify -q HEAD)" || return 1
+  [ "$(cd "$main" && gh api "repos/{owner}/{repo}/commits/$sha/pulls" \
+    --jq 'any(.merged_at and .base.ref == "main")' 2>/dev/null)" = true ]
 }
 
 echo "Worktrees:"
@@ -32,7 +36,7 @@ while IFS= read -r wt; do
   elif [ -n "$(git -C "$wt" status --porcelain)" ]; then
     echo "  KEEP  $wt (uncommitted changes)"; kept+=("$wt")
   elif [ -z "$(git -C "$wt" branch -r --contains HEAD)" ] && ! in_merged_pr "$wt"; then
-    echo "  KEEP  $wt (HEAD is on no remote branch and in no merged PR)"; kept+=("$wt")
+    echo "  KEEP  $wt (HEAD is on no remote branch, no merged PR found)"; kept+=("$wt")
   else
     echo "  remove $wt"
     run git -C "$main" worktree remove "$wt" || { echo "    failed, kept"; kept+=("$wt"); }
