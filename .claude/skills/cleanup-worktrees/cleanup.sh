@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # cleanup.sh: list (default) or delete (--apply) what finished worktrees leave on this Mac:
 # the extra git worktrees, their HT-<branch> simulators and their Xcode DerivedData folders.
-# A worktree with uncommitted changes, or a HEAD on no remote branch, is kept, and so are
-# its simulators and DerivedData. The main checkout and HT-main are always kept.
+# A worktree with uncommitted changes, or a HEAD on no remote branch and in no merged PR, is kept,
+# and so are its simulators and DerivedData. The main checkout and HT-main are always kept.
 # Usage: cleanup.sh [--apply]   (from any checkout of the repo)
 # Exit: 0 done, 1 bad argument.
 set -euo pipefail
@@ -20,14 +20,19 @@ worktrees() { git worktree list --porcelain | sed -n 's/^worktree //p'; }
 main="$(worktrees | sed -n 1p)"
 kept=("$main")
 
+# A squash merge leaves the branch's own commits off main, so ask GitHub. An error counts as not merged.
+in_merged_pr() {
+  [ "$(gh api "repos/{owner}/{repo}/commits/$(git -C "$1" rev-parse HEAD)/pulls" --jq 'any(.merged_at)' 2>/dev/null)" = true ]
+}
+
 echo "Worktrees:"
 while IFS= read -r wt; do
   if [ ! -d "$wt" ]; then
     echo "  prune $wt (folder already gone)"
   elif [ -n "$(git -C "$wt" status --porcelain)" ]; then
     echo "  KEEP  $wt (uncommitted changes)"; kept+=("$wt")
-  elif [ -z "$(git -C "$wt" branch -r --contains HEAD)" ]; then
-    echo "  KEEP  $wt (HEAD is on no remote branch)"; kept+=("$wt")
+  elif [ -z "$(git -C "$wt" branch -r --contains HEAD)" ] && ! in_merged_pr "$wt"; then
+    echo "  KEEP  $wt (HEAD is on no remote branch and in no merged PR)"; kept+=("$wt")
   else
     echo "  remove $wt"
     run git -C "$main" worktree remove "$wt" || { echo "    failed, kept"; kept+=("$wt"); }
