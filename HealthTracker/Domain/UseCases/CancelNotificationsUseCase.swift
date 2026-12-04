@@ -32,10 +32,8 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
 
     /// Cancels all notifications for today (both pending and delivered).
     ///
-    /// This method determines today's date using device's current calendar,
-    /// constructs date-specific identifiers ("lunch-reminder-2026-02-28",
-    /// "evening-reminder-2026-02-28"), and cancels both pending and delivered
-    /// notifications for those identifiers.
+    /// Cancels both pending and delivered notifications under the day's
+    /// `ReminderIdentifiers` ("lunch-reminder-2026-02-28", "evening-reminder-2026-02-28").
     ///
     /// The operation persists automatically through iOS notification system, so it
     /// survives force-quit without additional state management (satisfies NOTIF-14).
@@ -46,16 +44,11 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
     /// - Parameter now: A moment in the day whose reminders are cancelled.
     /// - Throws: An error if cancellation fails (rare system error)
     @concurrent func execute(now: Date = Date()) async throws {
-        // Determine today's date identifiers (NOTIF-13)
-        let today = Calendar.current.startOfDay(for: now)
-        let dateString = formatDateForIdentifier(today)
+        // Today's identifiers (NOTIF-13)
+        let reminders = ReminderIdentifiers(forDayOf: now)
+        let identifiers = [reminders.lunch, reminders.evening]
 
-        logger.debug("Canceling notifications for date: \(dateString)")
-
-        let identifiers = [
-            "lunch-reminder-\(dateString)",
-            "evening-reminder-\(dateString)"
-        ]
+        logger.debug("Canceling notifications: \(identifiers)")
 
         // Cancel pending notifications (not yet delivered)
         notificationService.cancelNotifications(withIdentifiers: identifiers)
@@ -63,18 +56,6 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
         // Remove delivered notifications (visible in Notification Center)
         notificationService.removeDeliveredNotifications(withIdentifiers: identifiers)
 
-        logger.info("Queued cancellation of notifications for date: \(dateString)")
-    }
-
-    // MARK: - Private Helpers
-
-    /// Formats a date as a string for use in notification identifiers.
-    /// - Parameter date: The date to format
-    /// - Returns: Date string in "yyyy-MM-dd" format (e.g., "2026-02-28")
-    private func formatDateForIdentifier(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.calendar = Calendar.current
-        return formatter.string(from: date)
+        logger.info("Queued cancellation of notifications: \(identifiers)")
     }
 }

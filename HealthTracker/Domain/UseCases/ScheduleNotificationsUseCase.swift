@@ -70,12 +70,12 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
         let title = appName ?? String(localized: "app_title")
 
         for targetDate in targetDates {
-            let dateString = formatDateForIdentifier(targetDate)
+            let reminders = ReminderIdentifiers(forDayOf: targetDate, in: calendar)
             let (lunchComponents, eveningComponents) = notificationTiming(for: targetDate, now: now)
 
             // Schedule lunch notification (NOTIF-05, NOTIF-07)
             try await notificationService.scheduleNotification(
-                identifier: "lunch-reminder-\(dateString)",
+                identifier: reminders.lunch,
                 title: title,
                 body: String(localized: "notification_lunch"),
                 dateComponents: lunchComponents,
@@ -84,7 +84,7 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
 
             // Schedule evening notification (NOTIF-06, NOTIF-08)
             try await notificationService.scheduleNotification(
-                identifier: "evening-reminder-\(dateString)",
+                identifier: reminders.evening,
                 title: title,
                 body: String(localized: "notification_evening"),
                 dateComponents: eveningComponents,
@@ -149,15 +149,5 @@ final nonisolated class ScheduleNotificationsUseCase: Sendable {
 
             return (lunchComponents, eveningComponents)
         #endif
-    }
-
-    /// Formats a date as a string for use in notification identifiers.
-    /// - Parameter date: The date to format
-    /// - Returns: Date string in "yyyy-MM-dd" format (e.g., "2026-02-28")
-    private func formatDateForIdentifier(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.calendar = Calendar.current
-        return formatter.string(from: date)
     }
 }

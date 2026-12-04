@@ -40,22 +40,13 @@ struct CancelNotificationsUseCaseTests {
         #expect(mockService.removeDeliveredNotificationsCalled == true)
     }
 
-    @Test func execute_usesTodayDateForIdentifiers() async throws {
+    @Test func execute_cancelsTheDayOfNow() async throws {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
-        // Calculate today's date string
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayString = formatter.string(from: Date())
-
-        // Build expected identifiers with today's date
-        let expectedIdentifiers = [
-            "lunch-reminder-\(todayString)",
-            "evening-reminder-\(todayString)"
-        ]
+        let expectedIdentifiers = ["lunch-reminder-2024-02-20", "evening-reminder-2024-02-20"]
 
         // Verify both cancel and remove operations use today's identifiers (NOTIF-13)
         let cancelIdentifiers = mockService.cancelNotificationsIdentifiers.first ?? []
@@ -74,14 +65,6 @@ struct CancelNotificationsUseCaseTests {
         // Verify exactly 2 identifiers in first cancellation call
         #expect(mockService.cancelNotificationsIdentifiers.first?.count == 2)
         #expect(mockService.removeDeliveredNotificationsIdentifiers.first?.count == 2)
-
-        // Verify identifiers are for today only (not future days)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayString = formatter.string(from: Date())
-
-        let cancelIdentifiers = mockService.cancelNotificationsIdentifiers.first ?? []
-        #expect(cancelIdentifiers.allSatisfy { $0.contains(todayString) })
     }
 
     // MARK: - Edge Cases
@@ -116,31 +99,5 @@ struct CancelNotificationsUseCaseTests {
         #expect(mockService.cancelNotificationsIdentifiers.count == 1000)
         #expect(mockService.removeDeliveredNotificationsIdentifiers.count == 1000)
         #expect(mockLogger.infoMessages.count == 1000)
-    }
-
-    @Test func execute_worksAcrossDayBoundaries() async throws {
-        let mockService = MockNotificationService()
-        let mockLogger = MockLogger()
-        let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-
-        try await useCase.execute()
-
-        // Verify today's date used (not hardcoded)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayString = formatter.string(from: Date())
-
-        let firstCall = mockService.cancelNotificationsIdentifiers.first
-        #expect(firstCall?.allSatisfy { $0.contains(todayString) } == true)
-    }
-
-    @Test func execute_cancelsTheDayOfNow() async throws {
-        let mockService = MockNotificationService()
-        let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: MockLogger())
-
-        try await useCase.execute(now: TestDataBuilder.fixedNoon)
-
-        let expected = [["lunch-reminder-2024-02-20", "evening-reminder-2024-02-20"]]
-        #expect(mockService.cancelNotificationsIdentifiers == expected)
     }
 }
