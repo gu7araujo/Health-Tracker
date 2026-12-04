@@ -53,6 +53,10 @@ merged_at='"merged_at":"2026-11-20T18:14:19Z"'
 echo "[{$merged_at,\"base\":{\"ref\":\"main\"}}]" >"$TMP/pulls/$(git rev-parse merged).json"
 echo "[{$merged_at,\"base\":{\"ref\":\"other\"}}]" >"$TMP/pulls/$(git rev-parse stacked).json"
 echo '[{"merged_at":null,"base":{"ref":"main"}}]' >"$TMP/pulls/$(git rev-parse closed).json"
+# A branch with no commit yet: GitHub resolves a literal HEAD to main's tip, which is in a merged PR.
+git worktree add -q --detach "$TMP/wt-unborn"
+git -C "$TMP/wt-unborn" checkout -q --orphan unborn
+cp "$TMP/pulls/$(git rev-parse merged).json" "$TMP/pulls/HEAD.json"
 
 cd "$TMP/wt-merged" || exit 1
 out="$(HOME="$TMP" PULLS="$TMP/pulls" PATH="$TMP/bin:$PATH" "$CLEANUP" 2>&1)" ||
@@ -61,5 +65,6 @@ grep -q "^  remove .*/wt-merged$" <<<"$out" || fail "should remove a worktree wh
 grep -q "^  KEEP  .*/wt-stacked " <<<"$out" || fail "should keep a worktree merged into a branch other than main, got: $out"
 grep -q "^  KEEP  .*/wt-closed " <<<"$out" || fail "should keep a worktree whose PR was not merged, got: $out"
 grep -q "^  KEEP  .*/wt-unpushed " <<<"$out" || fail "should keep a worktree GitHub has no commit for, got: $out"
+grep -q "^  KEEP  .*/wt-unborn " <<<"$out" || fail "should keep a worktree with no commit yet, got: $out"
 
 [ "$failures" -eq 0 ]
