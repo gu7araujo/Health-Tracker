@@ -15,7 +15,7 @@ fail() {
   failures=$((failures + 1))
 }
 
-# A fake claude on PATH: logs each call's arguments, and fails when FAKE_CLAUDE_FAIL matches them.
+# A fake claude on PATH: logs each call's arguments, and fails when they are exactly FAKE_CLAUDE_FAIL.
 # Like the real one, it refuses `plugin install X@Y` unless marketplace Y was added. A marketplace's
 # name is the `name` in its repo's .claude-plugin/marketplace.json, so the case below maps each repo
 # to it; adding an unknown repo fails, so a new marketplace needs its line there. Nothing checks that
@@ -26,7 +26,7 @@ mkdir -p "$TMP/bin"
 cat >"$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$FAKE_CLAUDE_LOG"
-[ -z "${FAKE_CLAUDE_FAIL:-}" ] || [[ "$*" != *"$FAKE_CLAUDE_FAIL"* ]] || exit 1
+[ -z "${FAKE_CLAUDE_FAIL:-}" ] || [ "$*" != "$FAKE_CLAUDE_FAIL" ] || exit 1
 case "$*" in
   "plugin marketplace add "*)
     case "$4" in
@@ -44,7 +44,7 @@ chmod +x "$TMP/bin/claude"
 unset FAKE_CLAUDE_FAIL
 ln -s "$BASH" "$TMP/bin/bash"
 
-# run <log> [fail pattern]: runs the script from $TMP with the fake claude; prints stderr.
+# run <log> [failing call]: runs the script from $TMP with the fake claude; prints stderr.
 run() {
   { (cd "$TMP" && FAKE_CLAUDE_LOG="$1" FAKE_CLAUDE_FAIL="${2:-}" PATH="$TMP/bin" \
     "$BASH" "$ROOT/scripts/cloud-setup" >/dev/null); } 2>&1
@@ -79,7 +79,7 @@ enabled="$(jq -r '.enabledPlugins | to_entries[] | select(.value == true) | .key
 # stops it). Each plugin fails in turn, so a loop that stops after its first failure is caught
 # whatever the order: every other plugin is still installed.
 for failed in $enabled; do
-  err="$(run "$TMP/fail-$failed.log" "$failed")"
+  err="$(run "$TMP/fail-$failed.log" "plugin install $failed")"
   code=$?
   [ "$code" -eq 0 ] || fail "a failed install of $failed should still exit 0, got $code"
   [[ "$err" == *"could not install plugin $failed"* ]] ||
@@ -90,19 +90,25 @@ for failed in $enabled; do
   done
 done
 
-# A failed marketplace add warns the same way, and the installs still run. The plugins from that
-# marketplace then fail to install, as one whose marketplace is missing from marketplaces would.
-# Each marketplace fails in turn, as each plugin does above.
-for repo in $(awk '$2 == "marketplace" { print $4 }' "$TMP/ok.log"); do
+# A failed marketplace add warns the same way, and the other adds and every install still run, once
+# each. The plugins from that marketplace then fail to install, as one whose marketplace is missing
+# from marketplaces would. Each marketplace fails in turn, as each plugin does above.
+repos="$(awk '$2 == "marketplace" { print $4 }' "$TMP/ok.log")"
+for repo in $repos; do
   log="$TMP/fail-add-${repo//\//_}.log"
-  err="$(run "$log" "marketplace add $repo")"
+  err="$(run "$log" "plugin marketplace add $repo")"
   code=$?
   [ "$code" -eq 0 ] || fail "a failed add of $repo should still exit 0, got $code"
   [[ "$err" == *"could not add marketplace $repo"* ]] ||
     fail "a failed marketplace add should name the repo in a warning, got: $err"
+  for other in $repos; do
+    [ "$other" = "$repo" ] || grep -qxF "plugin marketplace add $other" "$log" ||
+      fail "a failed add of $repo should not stop adding $other"
+  done
+  tried="$(awk '$2 == "install" { print $3 }' "$log" | sort)"
+  [ "$tried" = "$enabled" ] ||
+    fail "a failed add of $repo should still try each enabled plugin once; tried: $tried; enabled: $enabled"
   for plugin in $enabled; do
-    grep -qxF "plugin install $plugin" "$log" ||
-      { fail "a failed add of $repo should not stop installing $plugin"; continue; }
     if [ -e "$log.marketplace.${plugin#*@}" ]; then
       [ -e "$log.installed.$plugin" ] || fail "with $repo missing, $plugin should still install"
     else
