@@ -40,7 +40,7 @@ struct CancelNotificationsUseCaseTests {
         #expect(mockService.removeDeliveredNotificationsCalled == true)
     }
 
-    @Test func execute_usesTodayDateForIdentifiers() async throws {
+    @Test func execute_cancelsTheDayOfNow() async throws {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
@@ -99,15 +99,5 @@ struct CancelNotificationsUseCaseTests {
         #expect(mockService.cancelNotificationsIdentifiers.count == 1000)
         #expect(mockService.removeDeliveredNotificationsIdentifiers.count == 1000)
         #expect(mockLogger.infoMessages.count == 1000)
-    }
-
-    @Test func execute_cancelsTheDayOfNow() async throws {
-        let mockService = MockNotificationService()
-        let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: MockLogger())
-
-        try await useCase.execute(now: TestDataBuilder.fixedNoon)
-
-        let expected = [["lunch-reminder-2024-02-20", "evening-reminder-2024-02-20"]]
-        #expect(mockService.cancelNotificationsIdentifiers == expected)
     }
 }
