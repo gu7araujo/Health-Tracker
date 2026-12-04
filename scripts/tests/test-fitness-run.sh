@@ -27,6 +27,7 @@ clean_tree() {
   put "$1" HealthTrackerTests/Domain/Entities/MealTests.swift 'struct MealTests {}'
   put "$1" HealthTracker/Presentation/AccessibilityID.swift 'static let a = "a"'
   put "$1" HealthTrackerUITests/Support/AccessibilityID.swift 'static let a = "a"'
+  put "$1" HealthTrackerUITests/Support/EnglishLabel.swift 'static let a = "Title"'
 }
 
 # Must pass: a clean tree.

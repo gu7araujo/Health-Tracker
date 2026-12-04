@@ -101,6 +101,48 @@ custom_rules:
     match_kinds: [identifier, typeidentifier]
     message: "HealthTrackerUITests/AGENTS.md rule_3: wait with assertExists/assertNotExists/waitUntil and type with enterText(_:into:), which poll through snapshot()"
     severity: error
+  section_views_are_stateless:
+    name: "Section Views Are Stateless"
+    included: "/HealthTracker/Presentation/Views/"
+    excluded: "/HealthTracker/Presentation/Views/(MainView|AddEditModal)\\.swift$"
+    regex: "\\bMainViewModel\\b"
+    match_kinds: [identifier, typeidentifier]
+    message: "Take plain values in and closures out; only MainView and AddEditModal hold the MainViewModel"
+    severity: error
+  no_hardcoded_ui_text:
+    name: "No Hardcoded UI Text"
+    included: "/HealthTracker/Presentation/"
+    regex: "\\b(Text|Button|Label|TextField|Toggle|Picker|Section|navigationTitle)\\(\\s*\"[^\"\\\\]"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Use String(localized:) with a key in both en.lproj and pt-BR.lproj"
+    severity: error
+  unit_tests_use_fakes:
+    name: "Unit Tests Use Fakes"
+    included: "/HealthTrackerTests/"
+    regex: "\\b(UserDefaults\\.standard|URL\\.documentsDirectory|UNUserNotificationCenter\\.current)\\b"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Use a fake from Mocks/ or a temporary directory, never the real defaults, files or notification center"
+    severity: error
+  unit_tests_assert_on_keys:
+    name: "Unit Tests Assert On Localization Keys"
+    included: "/HealthTrackerTests/"
+    regex: "\\b(localizedName|statusExplanation)\\s*==\\s*\""
+    excluded_match_kinds: [comment, doccomment]
+    message: "Compare with NSLocalizedString(key), so the test passes in every language"
+    severity: error
+  ui_tests_stay_synchronous:
+    name: "UI Tests Stay Synchronous"
+    included: "/HealthTrackerUITests/"
+    regex: "func\\s+(test|setUp|tearDown)\\w*\\([^)]*\\)\\s*async"
+    message: "An async UI test lets a failed tap kill the runner, so the gate's retry never runs"
+    severity: error
+  intents_no_dependency_or_measurement:
+    name: "Intents Avoid @Dependency And Measurement"
+    included: "/HealthTracker/Presentation/Intents/.*\\.swift$"
+    regex: "@Dependency\\b|\\bMeasurement<"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Build dependencies with IntentUseCaseFactory (an unregistered @Dependency is a fatalError) and take quantities as Int"
+    severity: error
 
 excluded:
   - Pods

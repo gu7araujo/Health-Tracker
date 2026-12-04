@@ -212,6 +212,72 @@ test_ui_tests_raw_waits_in_support_and_comments_pass() {
   expect_clean HealthTrackerUITests/FlowTests.swift
 }
 
+# each_fails <rule> <file> <line>...: every line on its own violates <rule>.
+each_fails() {
+  local rule="$1" file="$2" line
+  shift 2
+  for line in "$@"; do
+    write "$file" "$line"
+    expect_violation "$rule" "$file" || return 1
+  done
+}
+
+test_section_view_holding_view_model_fails() {
+  new_tree stateless-fails
+  each_fails section_views_are_stateless HealthTracker/Presentation/Views/NewSectionView.swift \
+    'struct NewSectionView { let viewModel: MainViewModel }'
+}
+
+test_screen_views_may_hold_view_model() {
+  new_tree stateless-passes
+  for name in MainView AddEditModal; do
+    write "HealthTracker/Presentation/Views/$name.swift" "struct $name { let viewModel: MainViewModel }"
+    expect_clean "HealthTracker/Presentation/Views/$name.swift" || return 1
+  done
+}
+
+test_hardcoded_ui_text_fails() {
+  new_tree ui-text-fails
+  each_fails no_hardcoded_ui_text HealthTracker/Presentation/Views/New.swift \
+    'let view = Text("Hello")' 'let view = Button("Save") {}' 'let view = list.navigationTitle("Meals")'
+}
+
+test_localized_ui_text_passes() {
+  new_tree ui-text-passes
+  write HealthTracker/Presentation/Views/New.swift 'let title = Text(String(localized: "meals_section"))' \
+    'let number = Text("\(value)")'
+  expect_clean HealthTracker/Presentation/Views/New.swift
+}
+
+test_unit_tests_real_services_fail() {
+  new_tree services-fails
+  each_fails unit_tests_use_fakes HealthTrackerTests/NewTests.swift \
+    'let defaults = UserDefaults.standard' 'let url = URL.documentsDirectory' \
+    'let center = UNUserNotificationCenter.current()'
+}
+
+test_unit_tests_translated_literal_fails() {
+  new_tree translated-fails
+  each_fails unit_tests_assert_on_keys HealthTrackerTests/NewTests.swift \
+    'let same = mood.localizedName == "Bom"'
+}
+
+test_ui_tests_async_fails() {
+  new_tree async-fails
+  each_fails ui_tests_stay_synchronous HealthTrackerUITests/FlowTests.swift \
+    'func testFlow() async throws {}' 'func setUp() async throws {}' || return 1
+  # The intents suite is async by design.
+  rm HealthTrackerUITests/FlowTests.swift
+  write HealthTrackerIntentsUITests/IntentTests.swift 'func testIntent() async throws {}'
+  expect_clean HealthTrackerIntentsUITests/IntentTests.swift
+}
+
+test_intent_dependency_and_measurement_fail() {
+  new_tree intent-deps-fails
+  each_fails intents_no_dependency_or_measurement HealthTracker/Presentation/Intents/NewIntent.swift \
+    'struct NewIntent { @Dependency var store: Store }' 'struct NewIntent { var amount: Measurement<UnitVolume> }'
+}
+
 test_no_print_still_fails() {
   new_tree print
   write HealthTracker/Debug.swift 'func debug() { print("x") }'

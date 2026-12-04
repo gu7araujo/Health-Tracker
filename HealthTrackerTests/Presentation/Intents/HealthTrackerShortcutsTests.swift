@@ -33,7 +33,13 @@ struct HealthTrackerShortcutsTests {
             (field("basePhraseTemplates", of: $0) as [String]?) ?? []
         }
 
-        #expect(templates.count == 7)
+        // Siri and saved Shortcuts persist phrases: add new ones, never change or remove these.
+        #expect(Set(templates).isSuperset(of: [
+            "Log water in ${applicationName}", "I drank water in ${applicationName}",
+            "Log a meal in ${applicationName}", "Log my mood in ${applicationName}",
+            "Log a workout in ${applicationName}", "How's my day in ${applicationName}",
+            "My status in ${applicationName}"
+        ]))
         let parameters = templates.map { $0.replacingOccurrences(of: "${applicationName}", with: "") }
         #expect(parameters.allSatisfy { !$0.contains("${") })
     }

@@ -29,6 +29,39 @@ struct DayDataContainerTests {
         #expect(container.days[1] == day2)
     }
 
+    // MARK: - Shipped Files
+
+    /// Files users already have on disk and in iCloud. Never edit these strings: a change that breaks one
+    /// needs decode-time healing in the entity or a migration in `DataMigration.swift`.
+    @Test(arguments: [
+        // Current shape
+        """
+        {"days":[{"date":700000000,"water":1.5,"mood":"Good",
+        "meals":[{"id":"11111111-1111-1111-1111-111111111111","items":["Rice"],"quantity":1,"satisfaction":2}],
+        "workouts":[{"id":"22222222-2222-2222-2222-222222222222","description":"Run",
+        "duration":{"minutes":30},"intensity":1}]}]}
+        """,
+        // First release: single meal description, enum duration, no intensity
+        """
+        {"days":[{"date":700000000,"water":1.5,"mood":"Good",
+        "meals":[{"id":"11111111-1111-1111-1111-111111111111","description":"Rice","quantity":1,"satisfaction":2}],
+        "workouts":[{"id":"22222222-2222-2222-2222-222222222222","description":"Run","duration":1}]}]}
+        """
+    ])
+    func decode_shippedFile_keepsEveryValue(json: String) throws {
+        let day = try #require(try JSONDecoder().decode(DayDataContainer.self, from: Data(json.utf8)).days.first)
+
+        #expect(day.date == Date(timeIntervalSinceReferenceDate: 700_000_000))
+        #expect(day.water == 1.5)
+        #expect(day.mood == .good)
+        #expect(day.meals.map(\.items) == [["Rice"]])
+        #expect(day.meals.map(\.quantity) == [.small])
+        #expect(day.meals.map(\.satisfaction) == [.eighty])
+        #expect(day.workouts.map(\.description) == ["Run"])
+        #expect(day.workouts.map(\.duration.minutes) == [30])
+        #expect(day.workouts.map(\.intensity) == [.medium])
+    }
+
     // MARK: - Codable Tests
 
     @Test func codable_roundTrip_withEmptyArray() throws {
