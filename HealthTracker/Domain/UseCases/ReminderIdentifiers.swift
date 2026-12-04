@@ -14,13 +14,10 @@ nonisolated struct ReminderIdentifiers {
 
     /// - Parameters:
     ///   - date: Any moment in the day.
-    ///   - calendar: The calendar whose time zone decides which day `date` falls in.
+    ///   - calendar: The calendar whose time zone decides which day `date` falls in. The date itself is
+    ///     always the Gregorian ISO day in ASCII digits, whatever the device's calendar and locale.
     init(forDayOf date: Date, in calendar: Calendar = .current) {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        let day = formatter.string(from: date)
+        let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
         lunch = "lunch-reminder-\(day)"
         evening = "evening-reminder-\(day)"
     }

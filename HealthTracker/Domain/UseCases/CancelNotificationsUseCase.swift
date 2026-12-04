@@ -32,10 +32,8 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
 
     /// Cancels all notifications for today (both pending and delivered).
     ///
-    /// This method determines today's date using device's current calendar,
-    /// constructs date-specific identifiers ("lunch-reminder-2026-02-28",
-    /// "evening-reminder-2026-02-28"), and cancels both pending and delivered
-    /// notifications for those identifiers.
+    /// Cancels both pending and delivered notifications under the day's
+    /// `ReminderIdentifiers` ("lunch-reminder-2026-02-28", "evening-reminder-2026-02-28").
     ///
     /// The operation persists automatically through iOS notification system, so it
     /// survives force-quit without additional state management (satisfies NOTIF-14).
