@@ -90,8 +90,8 @@ for failed in $enabled; do
   done
 done
 
-# A failed marketplace add warns the same way, and the other adds and every install still run, once
-# each. The plugins from that marketplace then fail to install, as one whose marketplace is missing
+# A failed marketplace add warns the same way, the other adds still run, and every install still
+# runs, once. The plugins from that marketplace then fail to install, as one whose marketplace is missing
 # from marketplaces would. Each marketplace fails in turn, as each plugin does above.
 repos="$(awk '$2 == "marketplace" { print $4 }' "$TMP/ok.log")"
 for repo in $repos; do
