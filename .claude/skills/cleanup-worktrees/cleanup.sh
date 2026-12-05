@@ -47,7 +47,7 @@ run git -C "$main" worktree prune
 # Simulator names follow scripts/quality: HT-<branch with / as ->, plus HT-<branch>-ios27.
 keep_sims=" HT-main HT-main-ios27 "
 for wt in "${kept[@]}"; do
-  b="$(git -C "$wt" symbolic-ref --short -q HEAD || echo HEAD)"; b="${b//\//-}"
+  b="$(git -C "$wt" rev-parse --abbrev-ref HEAD)"; b="${b//\//-}"
   keep_sims+="HT-$b HT-$b-ios27 "
 done
 
