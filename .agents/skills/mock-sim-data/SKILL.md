@@ -38,7 +38,7 @@ Construct the payload against the [schema](#schema). When the scenario targets s
 ### 5. Launch and confirm
 `xcrun simctl launch <UDID> com.gustavoaraujo.health-tracker`
 
-**Done when:** the app is up and showing the seeded data (confirm with a RocketSim/simulator screenshot when the scenario's appearance matters).
+**Done when:** the app is up and showing the seeded data (confirm through the `device-interaction` skill when the scenario's appearance matters).
 
 ## Schema
 
