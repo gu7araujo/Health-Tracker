@@ -41,7 +41,7 @@
       "source": "mattpocock/skills, skills/in-progress/claude-handoff/SKILL.md",
       "upstream": null,
       "base": null,
-      "edits": "T3 Code line: claude --bg runs outside T3 Code's thread list; forking carries the context"
+      "edits": "T3 Code line: claude --bg runs outside T3 Code's thread list; forking carries the context; work that edits files starts in a new worktree from origin/main"
     },
     "cleanup-worktrees": {
       "origin": "repo",
