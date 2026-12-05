@@ -76,7 +76,7 @@
       "source": "mattpocock/skills, skills/engineering/diagnosing-bugs/SKILL.md",
       "upstream": null,
       "base": null,
-      "edits": "fitted to the iOS repo: Xcode MCP loops in place of web ones, an earlier-fix search before hypothesising, repo skill pointers"
+      "edits": "fitted to the iOS repo: Xcode MCP loops in place of web ones, an earlier-fix search before hypothesising, repo skill pointers, exhortations cut"
     },
     "file-pr": {
       "origin": "repo",
