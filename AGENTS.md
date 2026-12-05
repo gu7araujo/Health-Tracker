@@ -39,7 +39,7 @@ The core loop is **red → green**: write a failing test, then make it pass. Fol
 4. **Previews**: for an edited View, the `RenderPreview` snapshots `HealthTracker/Presentation/AGENTS.md` asks for.
 5. **Review**: each pass the `reviewing` skill's tier calls for (or why one was unavailable), with its findings and what became of each.
 
-Aim for near-total coverage: every public function, file and edge case earns a test. Follow any plan.
+Aim for near-total coverage: every public function, file and edge case earns a test. Follow an agreed plan.
 
 Keep every change **tight**:
 
