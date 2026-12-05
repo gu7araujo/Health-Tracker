@@ -58,36 +58,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|mcp__xcode__XcodeWrite|mcp__xcode__XcodeUpdate",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/layer-docs.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          },
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/skill-required.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/layer-docs.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          },
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/xcodebuild-runner.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          },
-          {
-            "type": "command",
             "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/swift-bash-edits.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          },
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/skill-required.sh; [ ! -x \"$hook\" ] || \"$hook\""
           }
         ]
       }
@@ -101,44 +76,15 @@
             "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format-swift.sh; [ ! -x \"$hook\" ] || \"$hook\""
           }
         ]
-      },
-      {
-        "matcher": "Bash|mcp__xcode__BuildProject|mcp__xcode__RunSomeTests|mcp__xcode__RunAllTests|mcp__xcode__GetBuildLog|mcp__xcode__XcodeRefreshCodeIssuesInFile",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/concurrency-skill.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          }
-        ]
-      },
-      {
-        "matcher": "Skill",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/skill-loaded.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash|mcp__xcode__BuildProject|mcp__xcode__RunSomeTests|mcp__xcode__RunAllTests|mcp__xcode__GetBuildLog|mcp__xcode__XcodeRefreshCodeIssuesInFile",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/concurrency-skill.sh; [ ! -x \"$hook\" ] || \"$hook\""
-          }
-        ]
       }
     ]
   },
-  "enabledMcpjsonServers": ["xcode"],
+  "enabledMcpjsonServers": [
+    "xcode"
+  ],
   "enabledPlugins": {
     "swift-lsp@claude-plugins-official": true,
     "swiftui-expert@swiftui-expert-skill": false,
-    "swift-concurrency@swift-concurrency-agent-skill": true,
-    "swift-testing-expert@swift-testing-agent-skill": true,
     "swift-api-design-guidelines@swift-api-design-guidelines-skill": false
   },
   "worktree": {

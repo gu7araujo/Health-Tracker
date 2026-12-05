@@ -1,6 +1,7 @@
 ---
 name: babysit-pr
 description: Watch a HealthTracker pull request through review and CI until it is ready to merge. Use when asked to monitor, watch or babysit a PR.
+disable-model-invocation: true
 ---
 
 # Babysit PR
@@ -9,7 +10,7 @@ Every PR here gets the `claude-review` bot (`.github/workflows/claude-code-revie
 
 ## 1. Watch
 
-If the harness watches PRs for you (`parallel-agents`, [harness routing](../parallel-agents/SKILL.md#harness-routing)), bind the PR to it and act when its events arrive; read each event with the commands below. Otherwise poll about every 10 minutes (the macOS `test` job takes ~23):
+Watch with `gh pr checks <n> --watch`, or poll about every 10 minutes (the macOS `test` job takes ~23):
 
 ```bash
 gh pr view <n> --json headRefOid,mergeable,commits --jq '{head: .headRefOid, mergeable, pushed: .commits[-1].committedDate}'
@@ -24,9 +25,9 @@ Act only on checks and comments newer than the latest push.
 
 ## 2. Act on each item
 
-- **Bot finding**: verify it against the source before changing code. A real one gets fixed test-first (`tdd` skill), with the gate green before the push. A false positive, or one not worth addressing, gets a reply with the reason, then its thread resolved.
-- **Red check**: read it with the `quality-gate` skill, section 7. Tell a repository failure (reproduces locally with `CI=true scripts/quality --full`) from an infrastructure flake (runner image, simulator, network, a runner that never connected). Flakes follow rule 6 in `HealthTrackerUITests/AGENTS.md`; report each one to the user.
-- **Scope**: fix real shortcomings within the PR's original goal. Work beyond it becomes a GitHub issue (`issue-tracking` skill), linked in the reply.
+- **Bot finding**: verify it against the source before changing code. A real one gets fixed test-first, with the gate green before the push. A false positive, or one not worth addressing, gets a reply with the reason, then its thread resolved.
+- **Red check**: read the failing step's log (`gh run view <id> --log-failed`). Tell a repository failure (reproduces locally with `CI=true scripts/quality --full`) from an infrastructure flake (runner image, simulator, network, a runner that never connected). Record a flake on a `flaky-test` issue with the run id; report each one to the user.
+- **Scope**: fix real shortcomings within the PR's original goal. Work beyond it becomes a GitHub issue (`.agents/skills/issue-tracking/SKILL.md`), linked in the reply.
 
 Reply to an inline comment, then resolve its thread:
 
@@ -44,7 +45,7 @@ Format every comment posted on the user's behalf as:
 [actual reply]
 ```
 
-For a UI fix, a screenshot from the `device-interaction` skill in the PR body shows the result.
+For a UI fix, a simulator screenshot in the PR body shows the result.
 
 **Done when:** every item from step 1 is fixed and pushed, or answered and resolved.
 
@@ -60,4 +61,4 @@ If a merged or open PR that overlaps this one makes it obsolete, stop watching a
 
 ## 4. Stop
 
-While nothing changed, stay silent: post no status comments. Stop when, on the latest commit, `claude-review` has finished (a green check can mean it reviewed nothing: `quality-gate` section 6), every required check is green (or, for `claude-review` on a run whose `gh api repos/<owner>/<repo>/actions/runs/<run-id> --jq .actor.login` is `claude[bot]` or `dependabot[bot]`, skipped: a re-run skips again, so list that commit as unreviewed in the report; a skip for any other actor is not finished), and no bot thread is unresolved. The user merges every PR: report the PR ready with its link.
+While nothing changed, stay silent: post no status comments. Stop when, on the latest commit, `claude-review` has finished (a green check can mean it reviewed nothing: read its comment), every required check is green (or, for `claude-review` on a run whose `gh api repos/<owner>/<repo>/actions/runs/<run-id> --jq .actor.login` is `claude[bot]` or `dependabot[bot]`, skipped: a re-run skips again, so list that commit as unreviewed in the report; a skip for any other actor is not finished), and no bot thread is unresolved. The user merges every PR: report the PR ready with its link.

@@ -11,7 +11,7 @@ failures=0
 REPO="$TMP/repo"
 MEAL=HealthTracker/Domain/Entities/Meal.swift
 MOOD=HealthTracker/Domain/Entities/Mood.swift
-MESSAGE='persisted shape changed without touching HealthTracker/Data/Migration/ or DataMigrationTests; see the "Data Migrations" policy in AGENTS.md'
+MESSAGE='persisted shape changed without touching HealthTracker/Data/Migration/ or DataMigrationTests; old files must keep loading (DayDataContainerTests pins shipped files)'
 
 fail() {
   printf '  FAIL: %s\n' "$1"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WARN-ONLY (always exits 0). Flags a branch that changes the persisted JSON shape of an entity
-# without touching HealthTracker/Data/Migration/ or DataMigrationTests (root AGENTS.md "Data Migrations").
+# without touching HealthTracker/Data/Migration/ or DataMigrationTests.
 # Editing only the entity's own tests does not count: renaming a field usually forces those edits anyway.
 #
 # Shape lines: added or removed diff lines (comments aside) in a persisted file that declare a
@@ -22,7 +22,7 @@ PERSISTED=(
   HealthTracker/Domain/Entities/Mood.swift
   HealthTracker/Data/Models/DayDataContainer.swift
 )
-MESSAGE='persisted shape changed without touching HealthTracker/Data/Migration/ or DataMigrationTests; see the "Data Migrations" policy in AGENTS.md'
+MESSAGE='persisted shape changed without touching HealthTracker/Data/Migration/ or DataMigrationTests; old files must keep loading (DayDataContainerTests pins shipped files)'
 
 note() {
   printf 'persisted-shape-guard: note: %s; skipping\n' "$1"

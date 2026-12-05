@@ -263,7 +263,7 @@ ruby -ryaml -e '
 # job's only step of that name, so a decoy of the same name cannot stand in for it (#192).
 # The plugin checks CLAUDE.md files only, and only those on a changed file's path; the repo keeps its
 # rules in AGENTS.md: right before the review, a step copies each nested AGENTS.md to a CLAUDE.md
-# beside it, and scripts/AGENTS.md into .github/ and .githooks/, which it also governs. Copies, since
+# beside it. Copies, since
 # Glob and Grep skip symlinks; nested only, since the action resets the root CLAUDE.md to the base
 # branch's (none), so the prompt names the root AGENTS.md instead. Exactly this step: shell: bash sets
 # pipefail, so a failing git ls-files fails the step, and no if: or continue-on-error can skip it.
@@ -272,8 +272,6 @@ name: CLAUDE.md for the review
 shell: bash
 run: |
   git ls-files -z '*/AGENTS.md' | while IFS= read -r -d '' f; do cp "$f" "${f%AGENTS.md}CLAUDE.md"; done
-  cp scripts/AGENTS.md .github/CLAUDE.md
-  cp scripts/AGENTS.md .githooks/CLAUDE.md
 EOF
 # The agents read the PR from files, since the gh commands that print it are denied: a step before
 # the review writes them with the job's token. Exactly this step, as for the copy step.
@@ -304,7 +302,7 @@ EOF
 # Claude Code, and on a small diff the model skips step 4's agents: the prompt asks for every step,
 # and an early stop it still makes posts its reason (#62).
 read -r REVIEW_PROMPT <<'EOF'
-/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }} Rules: the root AGENTS.md stands in for the root CLAUDE.md, which the action resets, and HealthTrackerUITests/CLAUDE.md also covers HealthTrackerIntentsUITests/. Run every step on every open PR, with the four agents of step 4 whatever the diff size: this workflow already excludes drafts and forks, and a PR written with Claude Code still needs the review. Stop early only when the PR is closed or Claude has already commented on it. If you stop before step 4 for any other reason, post a comment with gh pr comment that says why. The diff is in .review/pr.diff, and the title, body, state, draft flag (isDraft), comments, reviews and head commit SHA (headRefOid) are in .review/pr.json: tell each agent to read those files, since gh pr diff and gh pr view are denied.
+/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }} Rules: the root AGENTS.md stands in for the root CLAUDE.md, which the action resets. Run every step on every open PR, with the four agents of step 4 whatever the diff size: this workflow already excludes drafts and forks, and a PR written with Claude Code still needs the review. Stop early only when the PR is closed or Claude has already commented on it. If you stop before step 4 for any other reason, post a comment with gh pr comment that says why. The diff is in .review/pr.diff, and the title, body, state, draft flag (isDraft), comments, reviews and head commit SHA (headRefOid) are in .review/pr.json: tell each agent to read those files, since gh pr diff and gh pr view are denied.
 EOF
 # One parse prints, NUL-separated: whether the copy step sits right before the review, the PR files
 # step before it, and the outcome step right after it (id: claude-review); whether the review step has
@@ -370,7 +368,7 @@ EOF
 [ "$background_ok" = true ] ||
   fail "claude-code-review.yml: the review step needs env CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'"
 [ "$prompt_ok" = true ] ||
-  fail "claude-code-review.yml: the review prompt must name the root AGENTS.md and the UI test rules' reach, ask for every step on every open PR, and point at the .review files"
+  fail "claude-code-review.yml: the review prompt must name the root AGENTS.md, ask for every step on every open PR, and point at the .review files"
 [ "$action_ok" = true ] ||
   fail "claude-code-review.yml: the claude-review job's 'Run Claude Code Review' step, and no other, must run anthropics/claude-code-action"
 # The review's --allowedTools grants the inline-comment tool only (#62). Read, Grep and Glob already

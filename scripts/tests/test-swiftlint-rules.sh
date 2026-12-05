@@ -284,15 +284,6 @@ test_no_print_still_fails() {
   expect_violation no_print HealthTracker/Debug.swift
 }
 
-test_rules_name_their_agents_rule() {
-  local rule
-  for rule in domain_no_ui_frameworks presentation_no_data_layer no_hardcoded_locale \
-    unit_tests_use_swift_testing ui_tests_no_testable_import ui_tests_no_sleep intent_text_resolved_in_app \
-    ui_tests_wait_through_support; do
-    grep -A8 "^  $rule:" "$ROOT/.swiftlint.yml" | grep -q 'AGENTS.md' ||
-      { echo "$rule's message must name the AGENTS.md rule it enforces"; return 1; }
-  done
-}
 
 failed=0
 for test in $(declare -F | awk '{print $3}' | grep '^test_'); do

@@ -2,7 +2,7 @@
 
 An iOS 26 app for tracking daily habits (meals, water, workouts, mood), built with SwiftUI and Swift 6 in a Clean Architecture split (Domain / Data / Presentation).
 
-This README is the human guide to building, testing and the **quality gate**. AI agents get the same rules from [`AGENTS.md`](AGENTS.md) and the skills in `.agents/skills/`.
+This README is the human guide to building, testing and the **quality gate**. AI agents read [`AGENTS.md`](AGENTS.md); the checks below enforce the rest.
 
 ## Contents
 
@@ -136,7 +136,7 @@ Fix the code or the tests, never the threshold.
 | Format | `swiftformat . --swift-version 6` |
 | Lint | Fix each violation printed above the table. `swiftlint --fix` handles the autocorrectable ones. The rules and the baseline: [Lint rules](#lint-rules) |
 | Fitness | Fix each violation printed above the table: [Fitness functions](#fitness-functions) |
-| Unit / UI tests | Read the failures in `build/xcodebuild.log` or open `build/Test.xcresult` in Xcode. Re-run one test with `xcodebuild test ... -only-testing:HealthTrackerTests/DayDataTests` (see the `cli-test` skill) |
+| Unit / UI tests | Read the failures in `build/xcodebuild.log` or open `build/Test.xcresult` in Xcode. Re-run one test with `xcodebuild test ... -only-testing:HealthTrackerTests/DayDataTests`. |
 | Unused code | Delete each declaration printed above the table (`<file>:<line>:<col>: warning: Unused ...`), with any mock member or test that only exercises it. See [Unused code](#unused-code) for false positives |
 | Coverage | Add tests for the least-covered files (below) |
 
@@ -154,7 +154,7 @@ List the uncovered lines of one file (execution count `0`):
 xcrun xccov view --archive --file "$PWD/HealthTracker/Data/Migration/DataMigration.swift" build/Test.xcresult | grep -E ': 0$'
 ```
 
-For a red region row, the `llvm-cov report` / `llvm-cov show` commands that list each file's missed regions are in the `quality-gate` skill (`.agents/skills/quality-gate/SKILL.md`, section 4).
+For a red region row, `xcrun llvm-cov report` and `xcrun llvm-cov show` on the unit run's profile list each file's missed regions.
 
 ## Coverage thresholds and the ratchet
 
@@ -203,18 +203,24 @@ All SwiftLint rules live in the root `.swiftlint.yml`. The Lint gate runs with `
 
 Also opted in: `force_unwrapping`, `implicitly_unwrapped_optional`, `fatal_error_message`, `first_where`, `contains_over_filter_count`, `empty_count`. `HealthTrackerTests/` and `HealthTrackerUITests/` each have a nested `.swiftlint.yml` that turns off `force_unwrapping` and `implicitly_unwrapped_optional`.
 
-**Architecture rules** (`custom_rules`, severity error, scoped by path). Each message names the `AGENTS.md` rule it enforces:
+**Architecture rules** (`custom_rules`, severity error, scoped by path). Each message says what to do instead:
 
-| Rule | Scope | Fails on | Enforces |
-|---|---|---|---|
-| `domain_no_ui_frameworks` | `HealthTracker/Domain/` | `import SwiftUI`, `UIKit`, `UserNotifications` or `CloudKit`. `DayStatus.swift` and `Mood.swift` are allowlisted for their `color`/`localizedName` affordances | `Domain/AGENTS.md` rule_3 |
-| `presentation_no_data_layer` | `HealthTracker/Presentation/` | Constructing `HealthDataRepository`, `ICloudDriveDataSource`, `UserDefaultsDataSource` or `NotificationService`. The `MainViewModel` convenience init (the composition root) opts out with `swiftlint:disable:next` | `Presentation/AGENTS.md` data flow |
-| `no_hardcoded_locale` | `HealthTracker/` | `Locale(identifier:` or `TimeZone(identifier:` | `Presentation/AGENTS.md` localization |
-| `unit_tests_use_swift_testing` | `HealthTrackerTests/` | `import XCTest` | `HealthTrackerTests/AGENTS.md` rule_1 |
-| `ui_tests_no_testable_import` | `HealthTrackerUITests/` | `@testable import` | `HealthTrackerUITests/AGENTS.md` rule_1 |
-| `ui_tests_no_sleep` | `HealthTrackerUITests/` | `sleep(`, `usleep(`, `Thread.sleep(` | `HealthTrackerUITests/AGENTS.md` rule_3 |
-| `ui_tests_wait_through_support` | both UI test targets, outside `HealthTrackerUITests/Support/` | `waitForExistence`, `waitForNonExistence`, `XCTNSPredicateExpectation`, `XCTWaiter`, `wait(for:` (except an app state such as `.runningForeground`), `typeText` | `HealthTrackerUITests/AGENTS.md` rule_3 |
-| `no_print` | everywhere | `print(` (warning) | use the logger |
+| Rule | Scope | Fails on |
+|---|---|---|
+| `domain_no_ui_frameworks` | `HealthTracker/Domain/` | `import SwiftUI`, `UIKit`, `UserNotifications` or `CloudKit`. `DayStatus.swift` and `Mood.swift` are allowlisted for their `color`/`localizedName` affordances |
+| `presentation_no_data_layer` | `HealthTracker/Presentation/` | Constructing `HealthDataRepository`, `ICloudDriveDataSource`, `UserDefaultsDataSource` or `NotificationService`. The `MainViewModel` convenience init (the composition root) opts out with `swiftlint:disable:next` |
+| `no_hardcoded_locale` | `HealthTracker/` | `Locale(identifier:` or `TimeZone(identifier:` |
+| `unit_tests_use_swift_testing` | `HealthTrackerTests/` | `import XCTest` |
+| `ui_tests_no_testable_import` | `HealthTrackerUITests/` | `@testable import` |
+| `ui_tests_no_sleep` | `HealthTrackerUITests/` | `sleep(`, `usleep(`, `Thread.sleep(` |
+| `ui_tests_wait_through_support` | both UI test targets, outside `HealthTrackerUITests/Support/` | `waitForExistence`, `waitForNonExistence`, `XCTNSPredicateExpectation`, `XCTWaiter`, `wait(for:` (except an app state such as `.runningForeground`), `typeText` |
+| `section_views_are_stateless` | `HealthTracker/Presentation/Views/` except `MainView` and `AddEditModal` | `MainViewModel` |
+| `no_hardcoded_ui_text` | `HealthTracker/Presentation/` | `Text("…")`, `Button("…")` and other SwiftUI text initializers with a literal |
+| `unit_tests_use_fakes` | `HealthTrackerTests/` | `UserDefaults.standard`, `URL.documentsDirectory`, `UNUserNotificationCenter.current` |
+| `unit_tests_assert_on_keys` | `HealthTrackerTests/` | `localizedName == "…"` or `statusExplanation == "…"` |
+| `ui_tests_stay_synchronous` | `HealthTrackerUITests/` | an `async` test, `setUp` or `tearDown` |
+| `intents_no_dependency_or_measurement` | `HealthTracker/Presentation/Intents/` | `@Dependency`, `Measurement<` |
+| `no_print` | everywhere | `print(` (warning) |
 
 Custom rules need SourceKit, which Linux SwiftLint lacks, so the Linux `lint` CI job skips them. The macOS `test` job enforces them through `scripts/quality`, as do the pre-commit hook, the Claude Code hook and the Xcode build phase.
 
@@ -245,15 +251,16 @@ Regenerating the baseline to make a new violation pass is a deliberate decision,
 
 Some rules span several files, which SwiftLint can't see. Small bash scripts in `scripts/fitness/` check them; each has fixture tests in `scripts/tests/test-fitness-*.sh`.
 
-| Check | Fails when | Enforces |
-|---|---|---|
-| `localization-parity.sh` | A `.strings` file, or a key in one, exists in `en.lproj` but not `pt-BR.lproj`, or the reverse | `Presentation/AGENTS.md` localization |
-| `test-mirror.sh` | A Domain/Data `.swift` file has no `HealthTrackerTests/**/<Name>Tests.swift`. Protocol-only files don't count. A name shared with another app file needs its test at the mirrored path, `HealthTrackerTests/<dirs>/<Name>Tests.swift` | `HealthTrackerTests/AGENTS.md` (mirrors the production tree) |
-| `accessibility-ids.sh` | An ID in `HealthTrackerUITests/Support/AccessibilityID.swift` isn't declared in `HealthTracker/Presentation/AccessibilityID.swift` | `HealthTrackerUITests/AGENTS.md` rule_2 |
-| `notification-center-isolation.sh` | A file under `HealthTracker/` calls `UNUserNotificationCenter` and declares a type or extension that isn't `nonisolated` (actors pass) | `Data/AGENTS.md` Notifications |
-| `persisted-shape-guard.sh` (warns only) | A `Codable` member of `DayData`, `RecordedDayData`, `Meal`, `Workout`, `Mood` or `DayDataContainer` changed, but neither `HealthTracker/Data/Migration/` nor `DataMigrationTests` did | `Data/AGENTS.md` Data Migrations |
+| Check | Fails when |
+|---|---|
+| `localization-parity.sh` | A `.strings` file, or a key in one, exists in `en.lproj` but not `pt-BR.lproj`, or the reverse |
+| `test-mirror.sh` | A Domain/Data `.swift` file has no `HealthTrackerTests/**/<Name>Tests.swift`. Protocol-only files don't count. A name shared with another app file needs its test at the mirrored path, `HealthTrackerTests/<dirs>/<Name>Tests.swift` |
+| `accessibility-ids.sh` | An ID in `HealthTrackerUITests/Support/AccessibilityID.swift` isn't declared in `HealthTracker/Presentation/AccessibilityID.swift` |
+| `notification-center-isolation.sh` | A file under `HealthTracker/` calls `UNUserNotificationCenter` and declares a type or extension that isn't `nonisolated` (actors pass) |
+| `english-labels.sh` | A string in `HealthTrackerUITests/Support/EnglishLabel.swift` isn't a value in `en.lproj/Localizable.strings` |
+| `persisted-shape-guard.sh` (warns only) | A `Codable` member of `DayData`, `RecordedDayData`, `Meal`, `Workout`, `Mood` or `DayDataContainer` changed, but neither `HealthTracker/Data/Migration/` nor `DataMigrationTests` did |
 
-`scripts/fitness/run` runs the first four, prints one `<check>: <file>[:<line>]: <message>` line per violation and then `N violation(s)`, and exits 1 if N > 0.
+`scripts/fitness/run` runs all but the last, prints one `<check>: <file>[:<line>]: <message>` line per violation and then `N violation(s)`, and exits 1 if N > 0.
 
 **Exceptions:** `scripts/fitness/test-mirror-exceptions.txt` lists the Domain/Data files allowed to have no mirrored test, one path per line with a reason. The check reports an entry as stale once its file has a test or is gone. Adding an entry is a deliberate decision, like adding a coverage exception: call it out in the PR.
 
@@ -330,7 +337,7 @@ The `main` ruleset requires a PR and the `claude-review` and `ci-gate` checks; `
 
 ## Working with AI agents
 
-Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-gate` skill, so they run the same commands you do:
+Agents follow [`AGENTS.md`](AGENTS.md), so they run the same commands you do:
 
 - "Done" means `scripts/quality --full` exits 0; for a change touching only docs or agent config (the `paths-ignore` list in `ci.yml`), `scripts/quality --fast`. Agents paste the gate table into their report and PR.
 - `.claude/settings.json` stops Claude Code from skipping git hooks or touching `main`. It denies:
@@ -339,7 +346,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
   - `git reset --hard`;
   - `gh pr merge`.
 
-  A cloud session pushes with a plain `git push`: the pre-push hook skips the gate off macOS, and the session dispatches CI on the branch (`.agents/skills/quality-gate/CLOUD.md`).
+  A cloud session pushes with a plain `git push`: the pre-push hook skips the gate off macOS, and the session dispatches CI on the branch (`gh workflow run ci.yml --ref <branch>`).
 - A Claude Code hook (`.claude/hooks/format-swift.sh`) formats and lints every Swift file an agent edits, so it sees violations immediately. If SwiftFormat or SwiftLint can't run, the hook reports that as an error instead of passing. Another (`swift-bash-edits.sh`) refuses a Bash command that writes a `.swift` file in the checkout, so agents' Swift edits go through the first.
 - Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot (except an event by the `@claude` bot, such as its push or its opening or readying the PR, or by Dependabot: these skip `claude-review` and the skipped check passes the ruleset, so review those commits yourself before merging). They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
 
@@ -360,7 +367,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
 | `.github/workflows/` | `ci.yml` (PRs, pushes to `main`), `weekly.yml` (schedule) and `claude-code-review.yml` (AI review of non-draft PRs, on Linux) |
 | `.githooks/` | pre-commit and pre-push hooks |
 | `.claude/hooks/format-swift.sh` | Claude Code hook that formats and lints each edited Swift file |
-| `.claude/hooks/` (others) | Claude Code hooks that route agents: `layer-docs.sh`, `skill-loaded.sh`, `skill-required.sh`, `concurrency-skill.sh`, `xcodebuild-runner.sh`, `bootstrap-check.sh`, `swift-bash-edits.sh`, `gate-reminder.sh` (each header is its spec; tests in `scripts/tests/test-claude-hooks.sh`) |
+| `.claude/hooks/` (others) | Claude Code hooks: `bootstrap-check.sh`, `swift-bash-edits.sh`, `gate-reminder.sh` (each header is its spec; tests in `scripts/tests/test-claude-hooks.sh`) |
 | `t3.json` | T3 Code project actions: runs `scripts/bootstrap` in each new T3 Code worktree once imported in Settings → Projects → Actions |
 
 If you change a script, run its tests:

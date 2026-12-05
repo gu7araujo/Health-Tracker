@@ -9,6 +9,7 @@ set -euo pipefail
 REPO="${1:-$(cd "$(dirname "$0")/../.." && pwd)}"
 STRINGS=HealthTracker/Resources/en.lproj/Localizable.strings
 MIRROR=HealthTrackerUITests/Support/EnglishLabel.swift
+[ -f "$REPO/$MIRROR" ] || exit 0
 
 awk -v strings="$STRINGS" -v mirror="$MIRROR" '
   FILENAME == ARGV[1] { if (match($0, /= *".*" *;/)) { v = substr($0, RSTART, RLENGTH); sub(/^= *"/, "", v); sub(/" *;$/, "", v); shown[v] = 1 }; next }

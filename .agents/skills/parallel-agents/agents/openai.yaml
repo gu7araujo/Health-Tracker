@@ -1,3 +1,0 @@
-interface:
-  display_name: "Parallel Agents"
-  short_description: "One agent per worktree, no Xcode collisions"

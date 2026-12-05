@@ -8,7 +8,7 @@ Closes #
 
 ## How verified
 
-<!-- The root AGENTS.md Definition of done evidence that applies, and the commands you ran. -->
+<!-- The failing test, the scenario checked and the commands you ran. -->
 
 - Red → green test (name and failing assertion line):
 - Scenario (en and pt-BR):

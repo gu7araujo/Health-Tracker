@@ -45,53 +45,53 @@ custom_rules:
   domain_no_ui_frameworks:
     name: "Domain Owns No UI Frameworks"
     included: "/HealthTracker/Domain/"
-    # The documented color/localizedName affordance (Domain/AGENTS.md intro).
+    # The color/localizedName affordances the Presentation layer reads.
     excluded: "/HealthTracker/Domain/Entities/(DayStatus|Mood)\\.swift$"
     regex: "^\\s*import\\s+(SwiftUI|UIKit|UserNotifications|CloudKit)\\b"
     match_kinds: [keyword, identifier]
-    message: "Domain/AGENTS.md: no SwiftUI or framework leaks into Domain; move it to Presentation or Data"
+    message: "no SwiftUI or framework leaks into Domain; move it to Presentation or Data"
     severity: error
   presentation_no_data_layer:
     name: "Presentation Reaches Data Only Through Use Cases"
     included: "/HealthTracker/Presentation/"
     regex: "\\b(HealthDataRepository|ICloudDriveDataSource|UserDefaultsDataSource|NotificationService)\\("
     match_kinds: [identifier]
-    message: "Presentation/AGENTS.md: reach the domain solely through use cases, never a repository or data source"
+    message: "reach the domain solely through use cases, never a repository or data source"
     severity: error
   no_hardcoded_locale:
     name: "No Hardcoded Locale"
     included: "/HealthTracker/"
     regex: "\\b(Locale|TimeZone)\\(identifier:"
     match_kinds: [identifier]
-    message: "Presentation/AGENTS.md localization: use Locale.current / TimeZone.current, never a fixed identifier"
+    message: "use Locale.current / TimeZone.current, never a fixed identifier"
     severity: error
   unit_tests_use_swift_testing:
     name: "Unit Tests Use Swift Testing"
     included: "/HealthTrackerTests/"
     regex: "^\\s*import\\s+XCTest\\b"
     match_kinds: [keyword, identifier]
-    message: "HealthTrackerTests/AGENTS.md rule_1: import Testing, not XCTest"
+    message: "import Testing, not XCTest"
     severity: error
   ui_tests_no_testable_import:
     name: "UI Tests Are Black Box"
     included: "/HealthTrackerUITests/"
     regex: "@testable\\s+import"
     match_kinds: [attribute.builtin, keyword]
-    message: "HealthTrackerUITests/AGENTS.md rule_1: no @testable import; reach the app through accessibility identifiers"
+    message: "no @testable import; reach the app through accessibility identifiers"
     severity: error
   ui_tests_no_sleep:
     name: "UI Tests Wait, Never Sleep"
     included: "/HealthTrackerUITests/"
     regex: "\\bu?sleep\\("
     match_kinds: [identifier]
-    message: "HealthTrackerUITests/AGENTS.md rule_3: wait with assertExists/assertNotExists/assertSelected, never sleep"
+    message: "wait with assertExists/assertNotExists/assertSelected, never sleep"
     severity: error
   intent_text_resolved_in_app:
     name: "Intent Run-Time Text Is Resolved In The App"
     included: "/HealthTracker/Presentation/Intents/.*\\.swift$"
     regex: "(IntentDialog|needsValueError|requestValueDialog:)\\(?\\s*\""
     excluded_match_kinds: [comment, doccomment]
-    message: "Presentation/Intents/AGENTS.md rule_5: build dialogs and prompts from a static that uses resolvedInApp, never a string literal"
+    message: "build dialogs and prompts from a static that uses resolvedInApp, never a string literal"
     severity: error
   ui_tests_wait_through_support:
     name: "UI Tests Wait And Type Through Support"
@@ -99,7 +99,7 @@ custom_rules:
     excluded: "/HealthTrackerUITests/Support/"
     regex: "\\b(waitForExistence|waitForNonExistence|XCTNSPredicateExpectation|XCTWaiter|typeText)\\b|\\bwait\\(for:(?!\\s*\\.[a-zA-Z])"
     match_kinds: [identifier, typeidentifier]
-    message: "HealthTrackerUITests/AGENTS.md rule_3: wait with assertExists/assertNotExists/waitUntil and type with enterText(_:into:), which poll through snapshot()"
+    message: "wait with assertExists/assertNotExists/waitUntil and type with enterText(_:into:), which poll through snapshot()"
     severity: error
   section_views_are_stateless:
     name: "Section Views Are Stateless"

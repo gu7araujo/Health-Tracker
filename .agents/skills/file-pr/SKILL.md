@@ -1,11 +1,12 @@
 ---
 name: file-pr
 description: File a concise HealthTracker pull request - title and description a reviewer understands in one read. Use when opening a PR, or when rewriting an existing PR's title or description.
+disable-model-invocation: true
 ---
 
 # File PR
 
-Pushing, when to open the PR and watching its CI live in the `quality-gate` skill, section 6. This skill writes what the reviewer reads.
+This skill writes what the reviewer reads.
 
 ## 1. Check the branch
 
@@ -40,10 +41,10 @@ GOOD
 
 Delete the template's comments and any line that does not apply.
 
-**Done when:** **Quality gate** holds the table from the last `scripts/quality` run, **How verified** carries the Definition of done evidence that applies, and a reviewer who never saw the conversation knows from the first two sentences what was wrong and what changed.
+**Done when:** **Quality gate** holds the table from the last `scripts/quality` run, **How verified** carries the failing test's name and assertion line, the scenario checked in en and pt-BR for user-facing behaviour, and the review passes, and a reviewer who never saw the conversation knows from the first two sentences what was wrong and what changed.
 
 ## 4. Open it
 
-Open it once the gate `quality-gate` section 6 names is green: push (`git push -u origin HEAD`, with that section's timeout), then `gh pr create --title ... --body-file ...` (or `gh pr edit`), ready for review. Continue at section 6 to watch CI.
+Open it once `scripts/quality --full` is green: push (`git push -u origin HEAD`; the pre-push hook runs the fast gate), then `gh pr create --title ... --body-file ...` (or `gh pr edit`), ready for review. Watch CI with `gh pr checks <n> --watch`.
 
 **Done when:** `gh pr view --json title,body,isDraft` shows your title and body with `isDraft` false, and the user has the link.

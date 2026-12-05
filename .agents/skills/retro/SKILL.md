@@ -1,6 +1,7 @@
 ---
 name: retro
 description: Run a retro on merged HealthTracker PRs (what reviewers and CI caught, which doc needs updating, which catch can become a SwiftLint rule or fitness check, which threshold proved wrong). Use once a feature or batch of related PRs is merged, or when asked to run a retro or what we learned from a PR or range of PRs.
+disable-model-invocation: true
 ---
 
 # Retro
@@ -35,12 +36,12 @@ Then sweep the standing lists once per retro: `scripts/quality --full` reports s
 
 ## 2. Classify each catch
 
-Check each catch against the current tree first (`grep -rln '<keyword>' scripts/tests scripts/fitness .swiftlint.yml AGENTS.md HealthTracker*/AGENTS.md HealthTracker/*/AGENTS.md HealthTracker/Presentation/Intents/AGENTS.md scripts/AGENTS.md .agents/skills README.md`): a follow-up named in a PR may still be open.
+Check each catch against the current tree first (`grep -rln '<keyword>' scripts/tests scripts/fitness .swiftlint.yml HealthTrackerTests AGENTS.md .agents/skills README.md`): a follow-up named in a PR may still be open.
 
 | Class | Test | Proposed action |
 |---|---|---|
 | 1. Enforced | A test in `scripts/tests`, a SwiftLint rule, a fitness check or a written rule already covers it | None; name the enforcer |
-| 2. Implicit rule | A convention agents followed or broke that no doc states | One line in the single doc that owns it: the layer `AGENTS.md`, root `AGENTS.md` section, a skill section or README |
+| 2. Implicit rule | A convention agents followed or broke that no doc states | A test, lint or fitness check first; prose only for a judgment no check can make, as one line in root `AGENTS.md` or the README |
 | 3. Automatable | A regex, script or test can see it | Path-scoped `custom_rules` entry in `.swiftlint.yml` with must-fail and must-pass fixtures in `scripts/tests/test-swiftlint-rules.sh`; a `scripts/fitness/<check>.sh` wired into `scripts/fitness/run` with `scripts/tests/test-fitness-<check>.sh`; or, for a script bug, a regression test in `scripts/tests`. Each written red → green |
 | 4. Threshold or exception | A threshold CI measured differently, a ratchet that blocked a good change, a stale or new exception, baseline or disable | The change and the numbers behind it. It is the user's call |
 | 5. Process or tooling | CI cost, a flaky test, a hook gap, a tool that misreports, a reviewer that finds nothing | The smallest change to the workflow, script or doc |
@@ -62,7 +63,7 @@ Report the table to the user, the proposals first, then stop:
 
 End with the class-4 rows listed again under "Your call", and ask which proposals to implement.
 
-Once the user answers, file each approved row and each "Your call" row as its own issue through the `issue-tracking` skill, labelled `retro`, its area labels, `your-call` for a "Your call" row, and `cloud` when it applies; each issue links the retro's evidence.
+Once the user answers, file each approved row and each "Your call" row as its own issue following `.agents/skills/issue-tracking/SKILL.md`, labelled `retro`, its area labels, `your-call` for a "Your call" row, and `cloud` when it applies; each issue links the retro's evidence.
 
 **Done when:** the user has the table and has said which rows to implement (or none), and each approved and "Your call" row is an issue whose number is in the report.
 
@@ -70,4 +71,4 @@ No retro log file: the issues are the log, so `gh issue list --label retro --sta
 
 ## 4. Implement the approved rows
 
-Batch a retro's approved rows into one branch and one PR whose body starts with a `Closes #<issue>` line per row, through the root `AGENTS.md` Workflow: each row's failing test first, `scripts/quality --full` green, then open the PR. Thresholds, exception lists, the lint baseline, `swiftlint:disable` and `periphery:ignore` change only in a row the user approved by number, called out under "Threshold or rule changes". The user merges.
+Batch a retro's approved rows into one branch and one PR whose body starts with a `Closes #<issue>` line per row, each row's failing test first, `scripts/quality --full` green, then open the PR. Thresholds, exception lists, the lint baseline, `swiftlint:disable` and `periphery:ignore` change only in a row the user approved by number, called out under "Threshold or rule changes". The user merges.

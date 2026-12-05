@@ -1,6 +1,7 @@
 ---
 name: mock-sim-data
 description: Seed the running iOS Simulator with mock HealthTracker data by editing its HealthTrackerData.json store directly, then relaunching so the app reloads. Use when the user wants to mock, seed, or prefill app data to simulate a scenario (e.g. App Store screenshots or validate some feature) rather than entering it by tapping through screens.
+disable-model-invocation: true
 ---
 
 Seed the app by editing its on-disk JSON store, not by tapping through screens.

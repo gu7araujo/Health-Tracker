@@ -440,7 +440,7 @@ for bundle in "${bundles[@]}"; do
   if [ -n "$passed_on_retry" ]; then
     details+="$passed_on_retry"
     retried+="$passed_on_retry"
-    # Still a flake to own (HealthTrackerUITests/AGENTS.md rule 6), so it shows on the CI run; GitHub
+    # Still a flake to own (a flaky-test issue), so it shows on the CI run; GitHub
     # reads a % in an annotation as an escape.
     [ "${GITHUB_ACTIONS:-}" = "true" ] && sed 's/%/%25/g; s/^/::warning::/' <<<"${passed_on_retry%$'\n'}"
   fi

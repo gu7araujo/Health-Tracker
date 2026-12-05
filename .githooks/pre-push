@@ -42,7 +42,7 @@ fi
 
 host="$(uname -s)"
 if [ -z "${QUALITY_CMD:-}" ] && [ "$host" != Darwin ]; then
-  echo "pre-push: ⚠️  $host has no Xcode for scripts/quality, skipping the quality gate: dispatch CI on this branch (.agents/skills/quality-gate/CLOUD.md)." >&2
+  echo "pre-push: ⚠️  $host has no Xcode for scripts/quality, skipping the quality gate: dispatch CI on this branch (gh workflow run ci.yml --ref <branch>)." >&2
   exit 0
 fi
 

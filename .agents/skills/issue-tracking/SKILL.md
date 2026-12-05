@@ -1,6 +1,7 @@
 ---
 name: issue-tracking
 description: File, pick up and close HealthTracker's GitHub Issues, the repo's task tracker. Use when a task won't fit this session or is out of scope for it, when filing a retro row, a your-call decision or a flaky test, when triaging open issues, or when picking up or closing an issue.
+disable-model-invocation: true
 ---
 
 # Issue tracking
@@ -16,7 +17,7 @@ File an issue for:
 - a decision only the user can make (a threshold, an exception, a product trade-off);
 - a flaky test, on its first sighting: the run id makes the second sighting provable.
 
-Work that this session's PR finishes goes in that PR's body, not in an issue. A guardrail gap gets an issue only when it falls inside the threat model in `scripts/AGENTS.md`, and the issue names which of its conditions holds.
+Work that this session's PR finishes goes in that PR's body, not in an issue. A guardrail gap gets an issue only when someone without push access, or an agent working around it, could reach it.
 
 ## Labels
 
@@ -32,7 +33,7 @@ Each issue takes every area label it touches (`ci`, `intents`, `product`; GitHub
 | `your-call` | Blocked on the user's decision; the agent proposes, the user picks |
 | `cloud` | A Linux cloud session can finish it, with CI as its only Mac |
 
-`cloud` goes on an issue whose fix and whose definition of done (root `AGENTS.md`) need only Linux and a few CI runs (`quality-gate` skill, `CLOUD.md`): scripts, docs, workflows, and Domain or Data code or unit tests with no user-facing scenario to check. It stays off while a `your-call` decision is open, and when an item needs the user's Mac: `RenderPreview` for an edited View, `device-interaction`, another Xcode MCP tool, a new or changed UI test or `Support/` helper (its 20-run pass count, `HealthTrackerUITests/AGENTS.md`), or a diagnosis that iterates on a simulator, such as a flaky UI test or a timing tweak, where each slow CI round trip is one iteration. Unsure means off.
+`cloud` goes on an issue whose fix and whose verification need only Linux and a few CI runs (`gh workflow run ci.yml --ref <branch>`): scripts, docs, workflows, and Domain or Data code or unit tests with no user-facing scenario to check. It stays off while a `your-call` decision is open, and when an item needs the user's Mac: `RenderPreview` for an edited View, a simulator check, another Xcode MCP tool, a new or changed UI test or `Support/` helper, or a diagnosis that iterates on a simulator, such as a flaky UI test or a timing tweak, where each slow CI round trip is one iteration. Unsure means off.
 
 A label missing from the repo: `gh label create <name> --description "<the meaning above>"`.
 
@@ -65,7 +66,7 @@ A `your-call` issue replaces Proposed action with **Options**: each option with 
 
 ## 3. Pick up
 
-A `your-call` issue waits for the user's choice in a comment; once the user picks, remove `your-call`, and add `cloud` if it now applies. For any other issue: branch (`git switch -c <type>/<name>`), then follow the root `AGENTS.md` Workflow and Quality Gates through the PR. The PR body's first line is `Closes #<n>`, so the merge closes the issue; a PR that does part of it says `Part of #<n>` instead. A cloud session picks its issue from `gh issue list --label cloud --state open` (without `gh`, the GitHub MCP's issue listing with the same filter).
+A `your-call` issue waits for the user's choice in a comment; once the user picks, remove `your-call`, and add `cloud` if it now applies. For any other issue: branch (`git switch -c <type>/<name>`), then follow the root `AGENTS.md` through the PR. The PR body's first line is `Closes #<n>`, so the merge closes the issue; a PR that does part of it says `Part of #<n>` instead. A cloud session picks its issue from `gh issue list --label cloud --state open` (without `gh`, the GitHub MCP's issue listing with the same filter).
 
 ## 4. Close
 
@@ -73,4 +74,4 @@ An issue closes when its PR merges, or, for a post-merge Done when, once that ch
 
 ## The weekly auto-issue
 
-A red scheduled run of `.github/workflows/weekly.yml` opens an unlabelled issue titled `Weekly quality gate failed`, or comments on the open one. A green one with a retry opens or comments on `Weekly quality gate passed on retry`, labelled `flaky-test` when a test (not only a runner error) passed on its retry, with those tests listed. Triage it like any other: add `ci` (and `flaky-test` when a re-run passes), read the linked run through the `quality-gate` skill's CI section, and close it with the fixing PR's `Closes #<n>`.
+A red scheduled run of `.github/workflows/weekly.yml` opens an unlabelled issue titled `Weekly quality gate failed`, or comments on the open one. A green one with a retry opens or comments on `Weekly quality gate passed on retry`, labelled `flaky-test` when a test (not only a runner error) passed on its retry, with those tests listed. Triage it like any other: add `ci` (and `flaky-test` when a re-run passes), read the linked run (`gh run view <id> --log-failed`), and close it with the fixing PR's `Closes #<n>`.

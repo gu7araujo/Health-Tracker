@@ -24,6 +24,9 @@ printf '%s\n' 'static let a = "Remove"' >"$labels"
 out="$("$SCRIPT" "$TMP")" && fail "a label the app never shows should exit 1"
 grep -q '"Remove"' <<<"$out" || fail "should name the stale label, got: $out"
 
+rm "$labels"
+out="$("$SCRIPT" "$TMP")" || fail "a tree without the UI tests should pass: $out"
+
 out="$("$SCRIPT")" || fail "this repository should pass: $out"
 
 [ "$failures" -eq 0 ]

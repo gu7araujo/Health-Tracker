@@ -1,11 +1,12 @@
 ---
 name: pr-post-audit
 description: Audit how merged PRs combine on main - cross-PR interactions, duplicated fixes, tests that mask each other, guardrails loosened step by step, docs left stale. Use before tagging a version, or when asked whether main is ready to release or whether merged PRs compose.
+disable-model-invocation: true
 ---
 
 # PR post-audit
 
-Each PR was reviewed on its own diff (`reviewing` skill). This audits the **combined tree** those PRs made: two changes that each passed review can still break each other. The `retro` skill asks what the process missed; this asks whether the merged code composes.
+Each PR was reviewed on its own diff. This audits the **combined tree** those PRs made: two changes that each passed review can still break each other. The `retro` skill asks what the process missed; this asks whether the merged code composes.
 
 The audit is read-only. A finding becomes an issue or a PR through the normal Workflow, and tagging stays with the user.
 
@@ -19,7 +20,7 @@ git rev-parse origin/main                 # HEAD_SHA
 git describe --tags --abbrev=0 origin/main # the last tag
 ```
 
-`BASE_SHA` is the last tag for a release audit, the previous audit's `HEAD_SHA` for an incremental one, or the SHA the user names. Audit in a worktree checked out at `HEAD_SHA` (`parallel-agents` skill). If `origin/main` moves during the audit, extend the range and redo the sections the new commits touch.
+`BASE_SHA` is the last tag for a release audit, the previous audit's `HEAD_SHA` for an incremental one, or the SHA the user names. Audit in a worktree checked out at `HEAD_SHA`. If `origin/main` moves during the audit, extend the range and redo the sections the new commits touch.
 
 **Done when:** `BASE_SHA` and `HEAD_SHA` are recorded in the report.
 
@@ -52,24 +53,24 @@ Read the merged code around each multi-PR file, whole functions and their caller
 1. **Duplicate or overlapping fixes.** Two PRs fixing one symptom, a near-identical subject line, a hunk applied twice, a revert followed by a re-land. The same fix landing more than once means the first one's premise was wrong: say so.
 2. **Helper drift.** Two helpers that now do one job differently: date and week arithmetic, formatting, `HealthTrackerUITests/Support/`, `TestDataBuilder`, the mocks.
 3. **Test masking.** A mock default, a fixture or a startup switch in `UITestingSupport.swift` added by one PR that lets another PR's test pass without reaching production code.
-4. **Persisted shape.** Fields added or retyped on `DayData`, `Meal`, `Workout`, `Mood` or `DayDataContainer` across several PRs still decode a file written before the range (root **Data Migrations**).
-5. **Intent contract.** The frozen contract in `Presentation/Intents/AGENTS.md` still holds after every PR that touched an intent, and each write still posts `healthDataDidChange`.
+4. **Persisted shape.** Fields added or retyped on `DayData`, `Meal`, `Workout`, `Mood` or `DayDataContainer` across several PRs still decode a file written before the range (`DayDataContainerTests` pins shipped files).
+5. **Intent contract.** Intent type names, `AppEnum` raw values and Siri phrases are unchanged after every PR that touched an intent, and each write still posts `healthDataDidChange`.
 6. **Ordering and lifecycle.** Startup, notification observers and ViewModel loading still run in a coherent order once the PRs are combined.
 7. **Localization.** A key added by one PR and renamed or dropped by another; text one PR made user-visible that another left untranslated.
 8. **Guardrails, net.** Diff `scripts/quality-thresholds.env`, the exception lists, `.swiftlint-baseline.json`, `.claude/settings.json`, `.claude/hooks/` and `.github/` across the whole range. Each step was approved alone; report the **net** change, which is the user's call.
-9. **Docs that cite each other.** Rule numbers, headings and skill names still resolve, and the root `AGENTS.md` is within budget (`agent-docs-placement` skill, step 6). The README still describes what the gate does.
+9. **Docs that cite each other.** File paths, headings and skill names the docs cite still resolve. The README still describes what the gate does.
 
 **Done when:** all nine items carry an answer.
 
 ## 5. Security pass
 
-When the range touches a High-tier path (the tier table in the `reviewing` skill), run a `security-review` pass over the range diff in a fresh subagent, briefed with that skill's pass contract.
+When the range touches `scripts/`, `.githooks/`, `.github/` or `.claude/`, run a `security-review` pass over the range diff in a fresh subagent.
 
 **Done when:** the pass has returned its findings, or the report says no High-tier path changed.
 
 ## 6. Gate the exact SHA
 
-Run `CI=true scripts/quality --full` once in the worktree at `HEAD_SHA` (`quality-gate` skill), and read the hosted result for that same SHA: `gh run list --commit HEAD_SHA`. A green run on a PR's head is not main's result, and a pending or skipped run is not green.
+Run `CI=true scripts/quality --full` once in the worktree at `HEAD_SHA`, and read the hosted result for that same SHA: `gh run list --commit HEAD_SHA`. A green run on a PR's head is not main's result, and a pending or skipped run is not green.
 
 CI skips a push to main that touches only docs or agent config (`paths-ignore` in `.github/workflows/ci.yml`), so `HEAD_SHA` can have no run. Then read the newest run on main inside the range, and name in the report the commits merged after it: the local gate, which did run on `HEAD_SHA`, is their evidence. A range with no run at all is reported as such. A hosted run on `HEAD_SHA` itself costs a macOS CI run (`gh workflow run ci.yml --ref main`): offer it to the user for a release audit.
 
@@ -96,6 +97,6 @@ Gate on <HEAD_SHA>: <table>    Hosted CI: <run URL, SHA, conclusion; commits aft
 Ready to tag: yes | blocked by <findings>
 ```
 
-Verify each finding against the code before reporting it. A BLOCKING finding gets a fix PR through the root Workflow; the rest are filed (`issue-tracking` skill). After fixes merge, audit the extended range.
+Verify each finding against the code before reporting it. A BLOCKING finding gets a fix PR, failing test first; the rest are filed as issues (`.agents/skills/issue-tracking/SKILL.md`). After fixes merge, audit the extended range.
 
 **Done when:** the user has the report, and every finding is fixed, filed or rejected with a reason.

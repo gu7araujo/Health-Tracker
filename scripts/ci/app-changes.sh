@@ -23,7 +23,7 @@ is_app() {
 }
 
 # Reads the whole list, never exiting early: under pipefail, an early exit fails the writer with
-# SIGPIPE on a list larger than a pipe buffer (scripts/AGENTS.md).
+# SIGPIPE on a list larger than a pipe buffer.
 seen=0 app=0
 while IFS= read -r -d '' file || [ -n "$file" ]; do # also an unterminated last entry
   seen=1

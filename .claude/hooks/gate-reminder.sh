@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code Stop hook: when a .swift file changed on this branch (committed since origin/main, or not
 # yet committed) is newer than the last green gate run's build/quality.json, or there is none,
-# sends the main session back: the definition of done (AGENTS.md Workflow) needs a fresh gate table.
+# sends the main session back: done needs a fresh gate table.
 # It blocks the stop with a reason Claude reads, once per session and gate run, so Claude runs the
 # gate or says why not. Silent when the stop already follows a Stop hook's block (stop_hook_active),
 # while a gate runs in the checkout, and without xcrun (a cloud session runs the gate on CI).
@@ -38,4 +38,4 @@ if [ -f build/quality.json ]; then
 fi
 first_time "gate-reminder-$run" || exit 0
 
-jq -n '{decision: "block", reason: "Swift changed since the last scripts/quality run (build/quality.json): run scripts/quality (--full for done) and paste its table, or tell the user why not (AGENTS.md: Definition of done)."}'
+jq -n '{decision: "block", reason: "Swift changed since the last scripts/quality run (build/quality.json): run scripts/quality (--full for done) and paste its table, or tell the user why not."}'

@@ -203,7 +203,7 @@ test_push_off_macos_skips_the_default_gate_and_points_at_ci() {
   local out
   out="$(git push -q origin feat/linux 2>&1)" || { echo "push failed: $out"; return 1; }
   [ ! -e "$WORK/quality-ran" ] || { echo "scripts/quality ran on Linux"; return 1; }
-  [[ "$out" == *"Linux"*"skipping the quality gate"*"CLOUD.md"* ]] || { echo "missing warning: $out"; return 1; }
+  [[ "$out" == *"Linux"*"skipping the quality gate"*"gh workflow run ci.yml"* ]] || { echo "missing warning: $out"; return 1; }
   [ -n "$(git ls-remote origin refs/heads/feat/linux)" ] || { echo "branch not pushed"; return 1; }
 }
 

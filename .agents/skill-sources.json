@@ -1,34 +1,6 @@
 {
-  "comment": "Where each skill in .agents/skills (and .claude/skills) came from and what this repo changed in it. The skills CLI never reads or writes this file. Fields: origin (repo, skills-cli, xcode, copy); source (package and path, export command, or path in the source repo); upstream (the pinned upstream version: a source-repo sha or Xcode version; skills-cli skills keep theirs as `commit` in skills-lock.json); base (the repo commit holding the unedited upstream copy, or null when none is known); edits (one line of intent for this repo's changes, or null when unedited). Maintained through the managing-skills skill.",
+  "comment": "Where each skill in .agents/skills (and .claude/skills) came from and what this repo changed in it. The skills CLI never reads or writes this file. Fields: origin (repo, skills-cli, xcode, copy); source (package and path, export command, or path in the source repo); upstream (the pinned upstream version: a source-repo sha or Xcode version; skills-cli skills keep theirs as `commit` in skills-lock.json); base (the repo commit holding the unedited upstream copy, or null when none is known); edits (one line of intent for this repo's changes, or null when unedited).",
   "skills": {
-    "agent-docs-placement": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "app-copy": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "app-intents-specialist": {
-      "origin": "xcode",
-      "source": "xcrun agent skills export",
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "app-intents-whats-new-27": {
-      "origin": "xcode",
-      "source": "xcrun agent skills export",
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
     "babysit-pr": {
       "origin": "repo",
       "source": null,
@@ -49,34 +21,6 @@
       "upstream": null,
       "base": null,
       "edits": null
-    },
-    "cli-build": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "cli-test": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "device-interaction": {
-      "origin": "xcode",
-      "source": "xcrun agent skills export",
-      "upstream": null,
-      "base": null,
-      "edits": "tool name fixed (#73); triggers in the description, start recipe and HealthTracker examples (#69)"
-    },
-    "diagnosing-bugs": {
-      "origin": "skills-cli",
-      "source": "mattpocock/skills, skills/engineering/diagnosing-bugs/SKILL.md",
-      "upstream": null,
-      "base": null,
-      "edits": "fitted to the iOS repo: Xcode MCP loops in place of web ones, an earlier-fix search before hypothesising, repo skill pointers"
     },
     "file-pr": {
       "origin": "repo",
@@ -106,21 +50,7 @@
       "base": null,
       "edits": null
     },
-    "managing-skills": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
     "mock-sim-data": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "parallel-agents": {
       "origin": "repo",
       "source": null,
       "upstream": null,
@@ -134,13 +64,6 @@
       "base": null,
       "edits": "rewritten for a solo repo whose PRs the user merges: contributor-trust, changelog and deploy phases removed, the interaction sweep fitted to HealthTracker"
     },
-    "quality-gate": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
     "retro": {
       "origin": "repo",
       "source": null,
@@ -148,54 +71,12 @@
       "base": null,
       "edits": null
     },
-    "reviewing": {
-      "origin": "repo",
-      "source": null,
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "swiftui-specialist": {
-      "origin": "xcode",
-      "source": "xcrun agent skills export",
-      "upstream": null,
-      "base": null,
-      "edits": "description starts with \"Use whenever writing, editing or reviewing SwiftUI views.\" (#70)"
-    },
-    "swiftui-whats-new-27": {
-      "origin": "xcode",
-      "source": "xcrun agent skills export",
-      "upstream": null,
-      "base": null,
-      "edits": null
-    },
-    "tdd": {
-      "origin": "skills-cli",
-      "source": "mattpocock/skills, skills/engineering/tdd/SKILL.md",
-      "upstream": null,
-      "base": null,
-      "edits": "fitted to the iOS repo (#25); evidence-path.md adapted from akitaonrails/my-skills@1aba042 verification-planning"
-    },
-    "unslop": {
-      "origin": "copy",
-      "source": "pstack/skills/unslop",
-      "upstream": "cursor/plugins@3dbd22f",
-      "base": null,
-      "edits": "model-invoked, scoped to prose people read, including every reply the user reads in a main session; examples swapped for this repo's"
-    },
     "wait-what": {
       "origin": "skills-cli",
       "source": "mattpocock/skills, skills/productivity/wait-what/SKILL.md",
       "upstream": null,
       "base": null,
       "edits": "fitted to the iOS repo (#25)"
-    },
-    "writing-for-agents": {
-      "origin": "skills-cli",
-      "source": "mattpocock/skills, skills/productivity/writing-for-agents/SKILL.md",
-      "upstream": null,
-      "base": null,
-      "edits": "Pruning: a shelf-life bullet (lines that stay true across the next release, feature and machine; branch and status facts go in the PR or an issue)"
     },
     "xctrace": {
       "origin": "xcode",
