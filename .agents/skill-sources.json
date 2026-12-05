@@ -19,15 +19,15 @@
       "origin": "xcode",
       "source": "xcrun agent skills export",
       "upstream": null,
-      "base": null,
-      "edits": null
+      "base": "f915186",
+      "edits": "description cut to trigger categories; the body's reference list holds the detail"
     },
     "app-intents-whats-new-27": {
       "origin": "xcode",
       "source": "xcrun agent skills export",
       "upstream": null,
-      "base": null,
-      "edits": null
+      "base": "f915186",
+      "edits": "description cut to trigger categories; the body's reference list holds the detail"
     },
     "babysit-pr": {
       "origin": "repo",
