@@ -78,7 +78,7 @@ struct CancelNotificationsUseCaseTests {
         await useCase.execute()
         await useCase.execute()
 
-        // Both calls should succeed without error
+        // Each call is recorded
         #expect(mockService.cancelNotificationsCalled == true)
         #expect(mockService.cancelNotificationsIdentifiers.count == 2) // Two separate calls tracked
     }
