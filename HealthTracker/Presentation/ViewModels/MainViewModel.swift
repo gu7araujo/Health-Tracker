@@ -281,12 +281,8 @@ final class MainViewModel {
         // Cancel notifications after successful save (NOTIF-11, NOTIF-12)
         // Fire-and-forget: don't await, don't block save flow
         Task {
-            do {
-                try await cancelNotificationsUseCase.execute()
-                logger.debug("Notification cancellation triggered after save")
-            } catch {
-                logger.error("Failed to cancel notifications: \(error.localizedDescription)")
-            }
+            await cancelNotificationsUseCase.execute()
+            logger.debug("Notification cancellation triggered after save")
         }
     }
 }

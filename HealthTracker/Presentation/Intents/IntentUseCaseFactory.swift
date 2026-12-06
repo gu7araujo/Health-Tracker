@@ -29,18 +29,12 @@ enum IntentUseCaseFactory {
 
     /// Cancels today's reminders after a log, as `MainViewModel.persistChanges()` does.
     static func cancelTodaysNotifications() async {
-        let useCase = CancelNotificationsUseCase(
+        await CancelNotificationsUseCase(
             // The intents' composition root, like `MainViewModel`'s convenience init.
             // swiftlint:disable:next presentation_no_data_layer
             notificationService: NotificationService(),
             logger: LoggerFactory.domainLogger(category: "Notifications.Cancel")
-        )
-        do {
-            try await useCase.execute()
-        } catch {
-            LoggerFactory.presentationLogger(category: "Intents")
-                .error("Failed to cancel notifications: \(error.localizedDescription)")
-        }
+        ).execute()
     }
 }
 

@@ -42,8 +42,7 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
     /// for consistency (satisfies NOTIF-13).
     ///
     /// - Parameter now: A moment in the day whose reminders are cancelled.
-    /// - Throws: An error if cancellation fails (rare system error)
-    @concurrent func execute(now: Date = Date()) async throws {
+    @concurrent func execute(now: Date = Date()) async {
         // Today's identifiers (NOTIF-13)
         let reminders = ReminderIdentifiers(forDayOf: now)
         let identifiers = [reminders.lunch, reminders.evening]
