@@ -81,6 +81,7 @@ struct CancelNotificationsUseCaseTests {
         // Each call is recorded
         #expect(mockService.cancelNotificationsCalled == true)
         #expect(mockService.cancelNotificationsIdentifiers.count == 2) // Two separate calls tracked
+        #expect(mockService.removeDeliveredNotificationsIdentifiers.count == 2)
     }
 
     /// Every save fires its own `execute()`, and they now run in parallel off the main actor.
