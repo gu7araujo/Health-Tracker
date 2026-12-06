@@ -11,40 +11,40 @@ import Testing
 
 @MainActor
 struct CancelNotificationsUseCaseTests {
-    @Test func execute_cancelsPendingNotifications() async throws {
+    @Test func execute_cancelsPendingNotifications() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        await useCase.execute()
 
         // Verify pending notifications were cancelled (NOTIF-11)
         #expect(mockService.cancelNotificationsCalled == true)
     }
 
     /// Called from the main actor, the blocking system call still runs off the main thread.
-    @Test func execute_runsOffMainThread() async throws {
+    @Test func execute_runsOffMainThread() async {
         let mockService = MockNotificationService()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: MockLogger())
-        try await useCase.execute()
+        await useCase.execute()
 
         #expect(mockService.cancelNotificationsRanOnMainThread == false)
     }
 
-    @Test func execute_removesDeliveredNotifications() async throws {
+    @Test func execute_removesDeliveredNotifications() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        await useCase.execute()
 
         // Verify delivered notifications were removed (NOTIF-14)
         #expect(mockService.removeDeliveredNotificationsCalled == true)
     }
 
-    @Test func execute_cancelsTheDayOfNow() async throws {
+    @Test func execute_cancelsTheDayOfNow() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+        await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         let expectedIdentifiers = ["lunch-reminder-2024-02-20", "evening-reminder-2024-02-20"]
 
@@ -56,11 +56,11 @@ struct CancelNotificationsUseCaseTests {
         #expect(removeIdentifiers == expectedIdentifiers)
     }
 
-    @Test func execute_cancelsOnlyTwoNotifications() async throws {
+    @Test func execute_cancelsOnlyTwoNotifications() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        await useCase.execute()
 
         // Verify exactly 2 identifiers in first cancellation call
         #expect(mockService.cancelNotificationsIdentifiers.first?.count == 2)
@@ -69,31 +69,31 @@ struct CancelNotificationsUseCaseTests {
 
     // MARK: - Edge Cases
 
-    @Test func execute_handlesMultipleCancellationCalls() async throws {
+    @Test func execute_handlesMultipleCancellationCalls() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
         // Execute twice to simulate rapid data entry
-        try await useCase.execute()
-        try await useCase.execute()
+        await useCase.execute()
+        await useCase.execute()
 
-        // Both calls should succeed without error
+        // Each call is recorded
         #expect(mockService.cancelNotificationsCalled == true)
         #expect(mockService.cancelNotificationsIdentifiers.count == 2) // Two separate calls tracked
+        #expect(mockService.removeDeliveredNotificationsIdentifiers.count == 2)
     }
 
     /// Every save fires its own `execute()`, and they now run in parallel off the main actor.
-    @Test func execute_concurrentCalls_recordsEveryCall() async throws {
+    @Test func execute_concurrentCalls_recordsEveryCall() async {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         let useCase = CancelNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
-        try await withThrowingTaskGroup { group in
+        await withTaskGroup { group in
             for _ in 0 ..< 1000 {
-                group.addTask { try await useCase.execute() }
+                group.addTask { await useCase.execute() }
             }
-            try await group.waitForAll()
         }
 
         #expect(mockService.cancelNotificationsIdentifiers.count == 1000)

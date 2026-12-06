@@ -82,8 +82,7 @@ actor NotificationPermissionManager {
 
         // Checked after scheduling, even a failed one, so a day logged while the window was scheduled is caught too
         if repository.dayData(for: now) != nil {
-            // Only queues removals, so it never throws in practice
-            try? await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
+            await CancelNotificationsUseCase(notificationService: notificationService, logger: logger)
                 .execute(now: now)
         }
     }
