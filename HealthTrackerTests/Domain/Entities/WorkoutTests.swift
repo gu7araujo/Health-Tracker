@@ -41,11 +41,12 @@ struct WorkoutTests {
         (90, "duration_format_hours_minutes", [1, 30]),
         (120, "duration_format_hours", [2])
     ])
-    func duration_localizedName_formatsCorrectly(minutes: Int, key: String, values: [Int]) {
+    func duration_localizedName_formatsCorrectly(minutes: Int, key: String, values: [Int]) throws {
         let duration = Workout.Duration(minutes: minutes)
-        let expected = String(format: NSLocalizedString(key, comment: ""), arguments: values)
+        let format = NSLocalizedString(key, comment: "")
+        try #require(format != key, "missing localization for \(key)")
 
-        #expect(duration.localizedName == expected)
+        #expect(duration.localizedName == String(format: format, arguments: values))
     }
 
     @Test func duration_codable_roundTrip() throws {
