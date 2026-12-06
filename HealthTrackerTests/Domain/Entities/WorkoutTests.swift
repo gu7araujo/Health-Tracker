@@ -32,17 +32,18 @@ struct WorkoutTests {
     }
 
     @Test(arguments: [
-        (10, "10m"),
-        (15, "15m"),
-        (30, "30m"),
-        (45, "45m"),
-        (60, "1h"),
-        (75, "1h15m"),
-        (90, "1h30m"),
-        (120, "2h")
+        (10, "duration_format_minutes", [10]),
+        (15, "duration_format_minutes", [15]),
+        (30, "duration_format_minutes", [30]),
+        (45, "duration_format_minutes", [45]),
+        (60, "duration_format_hours", [1]),
+        (75, "duration_format_hours_minutes", [1, 15]),
+        (90, "duration_format_hours_minutes", [1, 30]),
+        (120, "duration_format_hours", [2])
     ])
-    func duration_localizedName_formatsCorrectly(minutes: Int, expected: String) {
+    func duration_localizedName_formatsCorrectly(minutes: Int, key: String, values: [Int]) {
         let duration = Workout.Duration(minutes: minutes)
+        let expected = String(format: NSLocalizedString(key, comment: ""), arguments: values)
 
         #expect(duration.localizedName == expected)
     }
