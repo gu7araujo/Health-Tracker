@@ -365,6 +365,8 @@ for bundle in "${bundles[@]}"; do
     xcrun simctl bootstatus "$destination" -b >/dev/null
   fi
   test_args=(-parallel-testing-enabled NO)
+  # TEMPORARY evidence for #212, never merged: unit tests in pt-BR.
+  if [ "$bundle" = "HealthTrackerTests" ]; then test_args+=(-testLanguage pt-BR -testRegion BR); fi
   runs=1
   if [ "$bundle" != "HealthTrackerTests" ]; then
     test_args+=(-test-timeouts-enabled YES -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE"
