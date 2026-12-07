@@ -42,7 +42,7 @@ Every number in the description or a commit message (a count, a score, a before 
 
 Delete the template's comments and any line that does not apply.
 
-**Done when:** **Quality gate** holds the table from the last `scripts/quality` run, **How verified** carries the Definition of done evidence that applies, and a reviewer who never saw the conversation knows from the first two sentences what was wrong and what changed.
+**Done when:** **Quality gate** holds the table from the last `scripts/quality` run, **How verified** carries the Definition of done evidence that applies, every number in the body names its command or is labeled an estimate, and a reviewer who never saw the conversation knows from the first two sentences what was wrong and what changed.
 
 ## 4. Open it
 
