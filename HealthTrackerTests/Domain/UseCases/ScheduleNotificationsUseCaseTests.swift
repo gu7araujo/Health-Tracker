@@ -11,6 +11,13 @@ import Testing
 
 @MainActor
 struct ScheduleNotificationsUseCaseTests {
+    /// A Gregorian calendar pinned to `timeZone`, so the tests hold on any machine.
+    private static func calendar(in timeZone: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: timeZone))
+        return calendar
+    }
+
     // MARK: - Authorization and Scheduling Tests
 
     @Test func execute_schedulesBothNotificationsWhenAuthorized() async throws {
@@ -19,7 +26,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify scheduling was called
         #expect(mockService.scheduleNotificationCalled == true)
@@ -41,7 +48,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify cancellation called to prevent duplicates
         #expect(mockService.cancelAllNotificationsCalled == true)
@@ -53,7 +60,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: MockLogger())
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         #expect(mockService.cancelAllNotificationsRanOnMainThread == false)
     }
@@ -64,7 +71,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .denied
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify no scheduling occurred (graceful degradation per NOTIF-03)
         #expect(mockService.scheduleNotificationCalled == false)
@@ -79,7 +86,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify DateComponents used (NOTIF-09)
         #expect(mockService.scheduleNotificationDateComponents.count == 60)
@@ -99,7 +106,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify exact localized messages (NOTIF-07, NOTIF-08)
         #expect(mockService.scheduleNotificationBodies.contains(NSLocalizedString("notification_lunch", comment: "")))
@@ -118,7 +125,7 @@ struct ScheduleNotificationsUseCaseTests {
             logger: MockLogger(),
             appName: "Clune"
         )
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         #expect(mockService.scheduleNotificationTitles.count == 60)
         #expect(mockService.scheduleNotificationTitles.allSatisfy { $0 == "Clune" })
@@ -133,7 +140,7 @@ struct ScheduleNotificationsUseCaseTests {
             logger: MockLogger(),
             appName: nil
         )
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         #expect(mockService.scheduleNotificationTitles.count == 60)
         #expect(mockService.scheduleNotificationTitles.allSatisfy { $0 == String(localized: "app_title") })
@@ -147,7 +154,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .notDetermined
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify graceful degradation - no scheduling when not determined
         #expect(mockService.scheduleNotificationCalled == false)
@@ -159,7 +166,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .provisional
 
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify graceful degradation - no scheduling when provisional
         #expect(mockService.scheduleNotificationCalled == false)
@@ -173,7 +180,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify 60 notifications scheduled (30 days × 2 notification types) (NOTIF-05, NOTIF-06)
         #expect(mockService.scheduleNotificationIdentifiers.count == 60)
@@ -182,7 +189,11 @@ struct ScheduleNotificationsUseCaseTests {
     @Test func execute_startsTheWindowAtNow() async throws {
         let mockService = MockNotificationService()
         mockService.authorizationStatusResult = .authorized
-        let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: MockLogger())
+        let useCase = try ScheduleNotificationsUseCase(
+            notificationService: mockService,
+            logger: MockLogger(),
+            calendar: Self.calendar(in: "UTC")
+        )
 
         try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
@@ -191,13 +202,63 @@ struct ScheduleNotificationsUseCaseTests {
         #expect(identifiers.last == "evening-reminder-2024-03-20")
     }
 
+    /// Noon UTC on Feb 20 is already 01:00 on Feb 21 in Auckland (UTC+13), so the window starts on Feb 21.
+    @Test func execute_startsTheWindowOnTheCalendarsDay() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = try ScheduleNotificationsUseCase(
+            notificationService: mockService,
+            logger: MockLogger(),
+            calendar: Self.calendar(in: "Pacific/Auckland")
+        )
+
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+
+        #expect(mockService.scheduleNotificationIdentifiers.first == "lunch-reminder-2024-02-21")
+    }
+
+    @Test func execute_schedulesLaterDaysAtOnePMAndEightPM() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = try ScheduleNotificationsUseCase(
+            notificationService: mockService,
+            logger: MockLogger(),
+            calendar: Self.calendar(in: "UTC")
+        )
+
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+
+        let components = mockService.scheduleNotificationDateComponents
+        try #require(components.count == 60)
+        #expect(components[2] == DateComponents(year: 2024, month: 2, day: 21, hour: 13, minute: 0))
+        #expect(components[3] == DateComponents(year: 2024, month: 2, day: 21, hour: 20, minute: 0))
+    }
+
+    /// Debug builds (the test configuration) fire today's reminders 2 and 3 minutes after `now`.
+    @Test func execute_schedulesTodayTwoAndThreeMinutesAfterNow() async throws {
+        let mockService = MockNotificationService()
+        mockService.authorizationStatusResult = .authorized
+        let useCase = try ScheduleNotificationsUseCase(
+            notificationService: mockService,
+            logger: MockLogger(),
+            calendar: Self.calendar(in: "UTC")
+        )
+
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
+
+        let components = mockService.scheduleNotificationDateComponents
+        try #require(components.count == 60)
+        #expect(components[0] == DateComponents(year: 2024, month: 2, day: 20, hour: 12, minute: 2))
+        #expect(components[1] == DateComponents(year: 2024, month: 2, day: 20, hour: 12, minute: 3))
+    }
+
     @Test func execute_usesDateSpecificIdentifiers() async throws {
         let mockService = MockNotificationService()
         let mockLogger = MockLogger()
         mockService.authorizationStatusResult = .authorized
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Split identifiers into lunch and evening groups
         let identifiers = mockService.scheduleNotificationIdentifiers
@@ -229,7 +290,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify all 60 notifications have repeats: false
         #expect(mockService.scheduleNotificationRepeats.count == 60)
@@ -242,7 +303,7 @@ struct ScheduleNotificationsUseCaseTests {
         mockService.authorizationStatusResult = .authorized
         let useCase = ScheduleNotificationsUseCase(notificationService: mockService, logger: mockLogger)
 
-        try await useCase.execute()
+        try await useCase.execute(now: TestDataBuilder.fixedNoon)
 
         // Verify each DateComponent has year, month, day, hour, minute set
         #expect(mockService.scheduleNotificationDateComponents.count == 60)
