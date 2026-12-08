@@ -60,7 +60,7 @@ struct DayDataTests {
         #expect(dayData.status == .incomplete)
     }
 
-    @Test func status_isIncomplete_whenOnlyTwoCategoriesFilled() {
+    @Test func status_isIncomplete_whenOnlyMealsFilled() {
         let dayData = TestDataBuilder.makeIncompleteDay()
         #expect(dayData.status == .incomplete)
     }
@@ -318,6 +318,34 @@ struct DayDataTests {
         dayData.mood = .good
 
         #expect(dayData.status == .poor) // Any large meal triggers poor
+    }
+
+    // MARK: - Status Threshold Boundaries
+
+    /// One small meal plus the given water, workout minutes and mood: optimal at 2.0 L, 30 min and a good mood.
+    private func makeDay(water: Double = 2.0, workoutMinutes: Int = 30, mood: Mood = .good) -> DayData {
+        TestDataBuilder.makeDayData(
+            meals: [makeSmallMeal("A")],
+            workouts: [Workout(description: "Run", duration: Workout.Duration(minutes: workoutMinutes))],
+            water: water,
+            mood: mood
+        )
+    }
+
+    @Test(
+        "Water decides the status at its 1.0 L and 1.8 L thresholds",
+        arguments: [(0.99, DayStatus.poor), (1.0, .moderate), (1.79, .moderate), (1.8, .optimal)]
+    )
+    func status_matchesTier_atWaterThresholds(water: Double, expected: DayStatus) {
+        #expect(makeDay(water: water).status == expected)
+    }
+
+    @Test(
+        "Workout minutes decide the status at the 30-minute threshold",
+        arguments: [(29, DayStatus.moderate), (30, .optimal)]
+    )
+    func status_matchesTier_atWorkoutThreshold(minutes: Int, expected: DayStatus) {
+        #expect(makeDay(workoutMinutes: minutes).status == expected)
     }
 
     // MARK: - Water Operations
@@ -719,6 +747,25 @@ struct DayDataTests {
         #expect(dayData.statusExplanation?.contains(reason("day_status_reason.water_moderate")) == true)
     }
 
+    @Test(
+        "The water reason switches at the 1.0 L threshold",
+        arguments: [(0.99, "day_status_reason.water_low"), (1.0, "day_status_reason.water_moderate")]
+    )
+    func statusExplanation_atLowWaterThreshold_namesWaterReason(water: Double, expectedKey: String) {
+        #expect(makeDay(water: water).statusExplanation?.contains(reason(expectedKey)) == true)
+    }
+
+    @Test("Water at 1.8 L gives no water reason")
+    func statusExplanation_atOptimalWaterThreshold_omitsWaterReason() throws {
+        let dayData = makeDay(water: 1.8, mood: .neutral)
+
+        #expect(dayData.status == .moderate)
+        let explanation = try #require(dayData.statusExplanation)
+        for key in ["day_status_reason.water_none", "day_status_reason.water_low", "day_status_reason.water_moderate"] {
+            #expect(!explanation.contains(reason(key)))
+        }
+    }
+
     @Test("No workouts surface the workout-none reason")
     func statusExplanation_moderate_noWorkout_includesWorkoutNone() {
         var dayData = DayData(date: TestDataBuilder.fixedDate)
@@ -820,8 +867,8 @@ struct DayDataTests {
         var dayData = DayData(date: TestDataBuilder.fixedDate)
         dayData.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
         dayData.water = 1.0
-        // With 2 categories, should be evaluated for status (not incomplete)
-        #expect(dayData.status != .incomplete)
+        // With 2 categories the day is rated: 1.0 L and no workout make it moderate
+        #expect(dayData.status == .moderate)
     }
 
     @Test func filledCategoriesCount_isThree_withMealsWaterAndWorkouts() {
@@ -829,12 +876,12 @@ struct DayDataTests {
         dayData.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
         dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: 30)))
         dayData.water = 1.5
-        #expect(dayData.status != .incomplete)
+        #expect(dayData.status == .moderate)
     }
 
     @Test func filledCategoriesCount_isFour_withAllCategories() {
         let dayData = TestDataBuilder.makeOptimalDay()
-        #expect(dayData.status != .incomplete)
+        #expect(dayData.status == .optimal)
     }
 
     // MARK: - Codable Tests
