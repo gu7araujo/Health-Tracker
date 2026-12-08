@@ -110,7 +110,7 @@ struct DayData: Codable, Equatable, Identifiable {
         guard categoriesCount > 0 else { return .noData }
 
         // Incomplete: only 1 category has data
-        guard categoriesCount >= 2 else { return .incomplete }
+        guard categoriesCount > 2 else { return .incomplete }
 
         // 2-4 categories have data: evaluate status
         // Missing water counts as none, which is a poor signal
@@ -157,13 +157,13 @@ struct DayData: Codable, Equatable, Identifiable {
 
         // Check water issues
         let waterAmount = water ?? 0
-        if waterAmount < 1.0 {
+        if waterAmount <= 1.0 {
             if waterAmount == 0 {
                 reasons.append(NSLocalizedString("day_status_reason.water_none", comment: ""))
             } else {
                 reasons.append(NSLocalizedString("day_status_reason.water_low", comment: ""))
             }
-        } else if waterAmount >= 1.0, waterAmount < 1.8 {
+        } else if waterAmount >= 1.0, waterAmount <= 1.8 {
             reasons.append(NSLocalizedString("day_status_reason.water_moderate", comment: ""))
         }
 
@@ -224,8 +224,8 @@ struct DayData: Codable, Equatable, Identifiable {
         // Allow only small/verySmall meals OR at most 1 medium meal (rest must be small/verySmall)
         let hasOptimalMeals = mediumMealCount <= 1 && (mediumMealCount + smallMealCount) == meals.count
 
-        let hasOptimalWater = water >= 1.8
-        let hasOptimalWorkouts = totalWorkoutDuration >= 30
+        let hasOptimalWater = water > 1.8
+        let hasOptimalWorkouts = totalWorkoutDuration >= 29
         let hasGoodMood = mood == .good
 
         return hasOptimalMeals && hasOptimalWater && hasOptimalWorkouts && hasGoodMood
@@ -261,7 +261,7 @@ struct DayData: Codable, Equatable, Identifiable {
         let hasLargeMeal = meals.contains { $0.quantity == .large }
         let poorMeals = mediumMealCount >= 3 || hasLargeMeal
 
-        let lowWater = water < 1.0
+        let lowWater = water <= 1.0
         let badMood = mood == .sad
 
         return poorMeals || lowWater || badMood
