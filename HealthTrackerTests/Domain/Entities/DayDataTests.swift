@@ -336,7 +336,7 @@ struct DayDataTests {
         "Water decides the status at its 1.0 L and 1.8 L thresholds",
         arguments: [(0.99, DayStatus.poor), (1.0, .moderate), (1.79, .moderate), (1.8, .optimal)]
     )
-    func status_atWaterThresholds(water: Double, expected: DayStatus) {
+    func status_matchesTier_atWaterThresholds(water: Double, expected: DayStatus) {
         #expect(makeDay(water: water).status == expected)
     }
 
@@ -344,7 +344,7 @@ struct DayDataTests {
         "Workout minutes decide the status at the 30-minute threshold",
         arguments: [(29, DayStatus.moderate), (30, .optimal)]
     )
-    func status_atWorkoutThreshold(minutes: Int, expected: DayStatus) {
+    func status_matchesTier_atWorkoutThreshold(minutes: Int, expected: DayStatus) {
         #expect(makeDay(workoutMinutes: minutes).status == expected)
     }
 
@@ -876,12 +876,12 @@ struct DayDataTests {
         dayData.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
         dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: 30)))
         dayData.water = 1.5
-        #expect(dayData.status != .incomplete)
+        #expect(dayData.status == .moderate)
     }
 
     @Test func filledCategoriesCount_isFour_withAllCategories() {
         let dayData = TestDataBuilder.makeOptimalDay()
-        #expect(dayData.status != .incomplete)
+        #expect(dayData.status == .optimal)
     }
 
     // MARK: - Codable Tests
