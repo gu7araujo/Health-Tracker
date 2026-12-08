@@ -51,6 +51,8 @@ Keep every change **tight**:
 
 On a task spanning several files, layers or PRs, the main session is the **orchestrator**: it keeps the plan, the decisions and the thread with the user. Briefing a subagent, and running several at once (at most two build or test): `parallel-agents` skill. An implementer's report carries the definition of done as fields; the verify stage fails one left empty where it applies.
 
+End any turn that reports on long-running or delegated work with a short status: **Goal**, **Done**, **Next**, **Needs you** (or "nothing").
+
 ## Building and Validating
 
 | Where | Build and test with |
