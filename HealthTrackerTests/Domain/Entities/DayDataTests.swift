@@ -65,15 +65,6 @@ struct DayDataTests {
         #expect(dayData.status == .incomplete)
     }
 
-    @Test("Two filled categories are enough to rate the day")
-    func status_isRated_whenTwoCategoriesFilled() {
-        var dayData = DayData(date: TestDataBuilder.fixedDate)
-        dayData.addMeal(makeSmallMeal("A"))
-        dayData.water = 2.0
-
-        #expect(dayData.status != .incomplete)
-    }
-
     @Test func status_isOptimal_whenMeetsAllOptimalCriteria() {
         let dayData = TestDataBuilder.makeOptimalDay()
         #expect(dayData.status == .optimal)
@@ -770,7 +761,9 @@ struct DayDataTests {
 
         #expect(dayData.status == .moderate)
         let explanation = try #require(dayData.statusExplanation)
-        #expect(!explanation.contains(reason("day_status_reason.water_moderate")))
+        for key in ["day_status_reason.water_none", "day_status_reason.water_low", "day_status_reason.water_moderate"] {
+            #expect(!explanation.contains(reason(key)))
+        }
     }
 
     @Test("No workouts surface the workout-none reason")
@@ -874,8 +867,8 @@ struct DayDataTests {
         var dayData = DayData(date: TestDataBuilder.fixedDate)
         dayData.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
         dayData.water = 1.0
-        // With 2 categories, should be evaluated for status (not incomplete)
-        #expect(dayData.status != .incomplete)
+        // With 2 categories the day is rated: 1.0 L and no workout make it moderate
+        #expect(dayData.status == .moderate)
     }
 
     @Test func filledCategoriesCount_isThree_withMealsWaterAndWorkouts() {
