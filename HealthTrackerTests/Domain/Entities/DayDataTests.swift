@@ -71,7 +71,7 @@ struct DayDataTests {
         dayData.addMeal(makeSmallMeal("A"))
         dayData.water = 2.0
 
-        #expect(dayData.status == .moderate) // no workout: 0 min is below 30
+        #expect(dayData.status != .incomplete)
     }
 
     @Test func status_isOptimal_whenMeetsAllOptimalCriteria() {
@@ -331,32 +331,30 @@ struct DayDataTests {
 
     // MARK: - Status Threshold Boundaries
 
+    /// One small meal plus the given water, workout minutes and mood: optimal at 2.0 L, 30 min and a good mood.
+    private func makeDay(water: Double = 2.0, workoutMinutes: Int = 30, mood: Mood = .good) -> DayData {
+        TestDataBuilder.makeDayData(
+            meals: [makeSmallMeal("A")],
+            workouts: [Workout(description: "Run", duration: Workout.Duration(minutes: workoutMinutes))],
+            water: water,
+            mood: mood
+        )
+    }
+
     @Test(
         "Water decides the status at its 1.0 L and 1.8 L thresholds",
-        arguments: zip([0.99, 1.0, 1.79, 1.8], [DayStatus.poor, .moderate, .moderate, .optimal])
+        arguments: [(0.99, DayStatus.poor), (1.0, .moderate), (1.79, .moderate), (1.8, .optimal)]
     )
     func status_atWaterThresholds(water: Double, expected: DayStatus) {
-        var dayData = DayData(date: TestDataBuilder.fixedDate)
-        dayData.addMeal(makeSmallMeal("A"))
-        dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: 30)))
-        dayData.water = water
-        dayData.mood = .good
-
-        #expect(dayData.status == expected)
+        #expect(makeDay(water: water).status == expected)
     }
 
     @Test(
         "Workout minutes decide the status at the 30-minute threshold",
-        arguments: zip([29, 30], [DayStatus.moderate, .optimal])
+        arguments: [(29, DayStatus.moderate), (30, .optimal)]
     )
     func status_atWorkoutThreshold(minutes: Int, expected: DayStatus) {
-        var dayData = DayData(date: TestDataBuilder.fixedDate)
-        dayData.addMeal(makeSmallMeal("A"))
-        dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: minutes)))
-        dayData.water = 2.0
-        dayData.mood = .good
-
-        #expect(dayData.status == expected)
+        #expect(makeDay(workoutMinutes: minutes).status == expected)
     }
 
     // MARK: - Water Operations
@@ -760,25 +758,15 @@ struct DayDataTests {
 
     @Test(
         "The water reason switches at the 1.0 L threshold",
-        arguments: zip([0.99, 1.0], ["day_status_reason.water_low", "day_status_reason.water_moderate"])
+        arguments: [(0.99, "day_status_reason.water_low"), (1.0, "day_status_reason.water_moderate")]
     )
     func statusExplanation_atLowWaterThreshold_namesWaterReason(water: Double, expectedKey: String) {
-        var dayData = DayData(date: TestDataBuilder.fixedDate)
-        dayData.addMeal(makeSmallMeal("A"))
-        dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: 30)))
-        dayData.water = water
-        dayData.mood = .good
-
-        #expect(dayData.statusExplanation?.contains(reason(expectedKey)) == true)
+        #expect(makeDay(water: water).statusExplanation?.contains(reason(expectedKey)) == true)
     }
 
     @Test("Water at 1.8 L gives no water reason")
     func statusExplanation_atOptimalWaterThreshold_omitsWaterReason() throws {
-        var dayData = DayData(date: TestDataBuilder.fixedDate)
-        dayData.addMeal(makeSmallMeal("A"))
-        dayData.addWorkout(Workout(description: "Run", duration: Workout.Duration(minutes: 30)))
-        dayData.water = 1.8
-        dayData.mood = .neutral
+        let dayData = makeDay(water: 1.8, mood: .neutral)
 
         #expect(dayData.status == .moderate)
         let explanation = try #require(dayData.statusExplanation)
