@@ -56,6 +56,7 @@ struct MainViewModelWaterMoodTests {
         viewModel.loadData()
         viewModel.updateWater(1.7999999999999998)
         #expect(viewModel.currentDayStatus == .optimal)
+        #expect(mockRepository.saveCalledWithDays?.first?.dayData.water == 1.8)
     }
 
     @Test func waterIntake_getter_returnsCurrentWater() {

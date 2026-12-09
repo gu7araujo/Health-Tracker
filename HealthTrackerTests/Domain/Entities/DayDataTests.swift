@@ -388,11 +388,17 @@ struct DayDataTests {
         #expect(dayData.water == stored)
     }
 
-    @Test(arguments: [(5.5, 5.0 as Double?), (0, nil), (-1, nil)])
-    func setWater_clampsAndLeavesZeroUnrecorded(liters: Double, stored: Double?) {
+    @Test func setWater_clampsAtFiveLiters() {
+        var dayData = DayData(date: TestDataBuilder.fixedDate)
+        dayData.setWater(liters: 5.5)
+        #expect(dayData.water == 5.0)
+    }
+
+    @Test(arguments: [0.0, -1.0])
+    func setWater_zeroOrNegative_leavesWaterUnrecorded(liters: Double) {
         var dayData = DayData(date: TestDataBuilder.fixedDate, water: 1.5)
         dayData.setWater(liters: liters)
-        #expect(dayData.water == stored)
+        #expect(dayData.water == nil)
     }
 
     @Test func addWater_zeroTotal_leavesWaterUnrecorded() {
