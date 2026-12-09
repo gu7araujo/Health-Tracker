@@ -56,6 +56,14 @@ struct MainViewModelWaterMoodTests {
         viewModel.loadData()
         viewModel.updateWater(1.7999999999999998)
         #expect(viewModel.currentDayStatus == .optimal)
+    }
+
+    @Test func updateWater_fromSlider_persistsRoundedWater() {
+        let (viewModel, mockRepository) = createViewModel()
+        mockRepository.loadAllDaysResult = []
+        viewModel.loadData()
+        viewModel.selectedDate = TestDataBuilder.fixedDate
+        viewModel.updateWater(1.7999999999999998)
         #expect(mockRepository.saveCalledWithDays?.first?.dayData.water == 1.8)
     }
 

@@ -402,7 +402,6 @@ struct DayDataTests {
     }
 
     @Test func addWater_zeroTotal_leavesWaterUnrecorded() {
-        // Mirrors MainViewModel.updateWater: 0 L means "no water logged", not a recorded zero
         var dayData = DayData(date: TestDataBuilder.fixedDate)
         dayData.addWater(liters: 0)
         #expect(dayData.water == nil)
