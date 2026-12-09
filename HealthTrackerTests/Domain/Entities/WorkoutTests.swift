@@ -2,8 +2,7 @@
 //  WorkoutTests.swift
 //  HealthTrackerTests
 //
-//  Tests for Workout covering Duration clamping and localized names, Intensity cases and names, legacy decoding,
-//  Codable conformance, and equality.
+//  Tests for the Workout entity and its Duration and Intensity types.
 //
 
 import Foundation
