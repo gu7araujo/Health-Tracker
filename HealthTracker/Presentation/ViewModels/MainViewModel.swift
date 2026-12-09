@@ -108,8 +108,11 @@ final class MainViewModel {
             return
         }
         logger.debug("Updating water intake to \(value)L")
+        // Round to 2 decimals, as `DayData.addWater` does: the slider's 0.1 steps can land just under
+        // the value shown (1.7999999999999998 for 1.8 L), which would rate the day below a threshold.
+        let liters = (value * 100).rounded() / 100
         // If value is 0, treat it as removing the water information
-        days[index].water = value > 0 ? value : nil
+        days[index].water = liters > 0 ? liters : nil
         persistChanges()
         logger.info("Water intake updated successfully")
     }
