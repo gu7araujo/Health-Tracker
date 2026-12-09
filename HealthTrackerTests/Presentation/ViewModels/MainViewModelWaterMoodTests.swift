@@ -46,22 +46,7 @@ struct MainViewModelWaterMoodTests {
         #expect(viewModel.currentDayData?.water == nil)
     }
 
-    /// `Slider(step: 0.1)` values are multiples of 0.1 in `Double`, which can land just under the decimal
-    /// the card shows; stored as-is, 1.8 L would rate below the 1.8 L optimal threshold.
-    @Test(arguments: [
-        (1.7999999999999998, 1.8),
-        (0.9999999999999999, 1.0),
-        (1.7000000000000002, 1.7)
-    ])
-    func updateWater_roundsSliderValueToTwoDecimals(sliderValue: Double, stored: Double) {
-        let (viewModel, mockRepository) = createViewModel()
-        mockRepository.loadAllDaysResult = []
-        viewModel.loadData()
-        viewModel.selectedDate = TestDataBuilder.fixedDate
-        viewModel.updateWater(sliderValue)
-        #expect(viewModel.currentDayData?.water == stored)
-    }
-
+    /// A slider at 1.8 L can emit 1.7999999999999998; the day must still rate at 1.8 L.
     @Test func updateWater_atOptimalThresholdFromSlider_ratesDayOptimal() throws {
         let (viewModel, mockRepository) = createViewModel()
         var day = TestDataBuilder.makeOptimalDay()

@@ -376,6 +376,25 @@ struct DayDataTests {
         #expect(dayData.water == 0.63)
     }
 
+    /// Slider values are multiples of 0.1 in `Double`, which can land just off the decimal the card shows.
+    @Test(arguments: [
+        (1.7999999999999998, 1.8),
+        (0.9999999999999999, 1.0),
+        (1.7000000000000002, 1.7)
+    ])
+    func setWater_roundsToTwoDecimals(liters: Double, stored: Double) {
+        var dayData = DayData(date: TestDataBuilder.fixedDate, water: 3.0)
+        dayData.setWater(liters: liters)
+        #expect(dayData.water == stored)
+    }
+
+    @Test(arguments: [(5.5, 5.0 as Double?), (0, nil), (-1, nil)])
+    func setWater_clampsAndLeavesZeroUnrecorded(liters: Double, stored: Double?) {
+        var dayData = DayData(date: TestDataBuilder.fixedDate, water: 1.5)
+        dayData.setWater(liters: liters)
+        #expect(dayData.water == stored)
+    }
+
     @Test func addWater_zeroTotal_leavesWaterUnrecorded() {
         // Mirrors MainViewModel.updateWater: 0 L means "no water logged", not a recorded zero
         var dayData = DayData(date: TestDataBuilder.fixedDate)
