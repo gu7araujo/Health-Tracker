@@ -2,7 +2,7 @@
 //  WorkoutTests.swift
 //  HealthTrackerTests
 //
-//  Tests for Workout entity covering enum cases, localized names, and Codable conformance.
+//  Tests for Workout entity covering duration clamping and localized names, intensity, and Codable conformance.
 //
 
 import Foundation
@@ -32,14 +32,18 @@ struct WorkoutTests {
     }
 
     @Test(arguments: [
+        (1, "duration_format_minutes", [1]),
         (10, "duration_format_minutes", [10]),
         (15, "duration_format_minutes", [15]),
         (30, "duration_format_minutes", [30]),
         (45, "duration_format_minutes", [45]),
+        (59, "duration_format_minutes", [59]),
         (60, "duration_format_hours", [1]),
+        (61, "duration_format_hours_minutes", [1, 1]),
         (75, "duration_format_hours_minutes", [1, 15]),
         (90, "duration_format_hours_minutes", [1, 30]),
-        (120, "duration_format_hours", [2])
+        (120, "duration_format_hours", [2]),
+        (300, "duration_format_hours", [5])
     ])
     func duration_localizedName_formatsCorrectly(minutes: Int, key: String, values: [Int]) throws {
         let duration = Workout.Duration(minutes: minutes)
