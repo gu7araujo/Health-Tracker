@@ -6,6 +6,10 @@ Closes #
 
 <!-- What changed and why. -->
 
+## Merge risk
+
+<!-- The `file-pr` skill's section 4 assessment: the overall level, then each category's verdict and its gaps. -->
+
 ## How verified
 
 <!-- The root AGENTS.md Definition of done evidence that applies, and the commands you ran. -->
