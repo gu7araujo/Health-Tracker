@@ -29,8 +29,9 @@ struct MealTests {
         (.medium, "meal_quantity_medium"),
         (.large, "meal_quantity_large")
     ])
-    func quantity_localizedNames(quantity: Meal.Quantity, localizationKey: String) {
+    func quantity_localizedNames(quantity: Meal.Quantity, localizationKey: String) throws {
         let expected = NSLocalizedString(localizationKey, comment: "")
+        try #require(expected != localizationKey, "missing localization for \(localizationKey)")
         #expect(quantity.localizedName == expected)
     }
 
