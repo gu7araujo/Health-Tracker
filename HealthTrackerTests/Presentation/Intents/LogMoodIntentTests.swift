@@ -68,7 +68,7 @@ struct LogMoodIntentTests {
         }
 
         // The later mood stays, so the undo has nothing to write
-        #expect(mockRepository.savedDay == nil)
+        #expect(mockRepository.saveCalledWithDays == nil)
     }
 
     @Test func registerUndo_withSameMood_registersNoUndo() {

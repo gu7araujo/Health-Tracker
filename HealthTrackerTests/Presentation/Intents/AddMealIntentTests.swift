@@ -78,7 +78,6 @@ struct AddMealIntentTests {
         #expect(throws: (any Error).self) {
             try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         }
-        #expect(mockRepository.savedDay == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
     }
 

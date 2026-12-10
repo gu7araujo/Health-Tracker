@@ -58,7 +58,6 @@ struct LogWaterIntentTests {
         #expect(error.total == 5.0)
         let message = String(format: NSLocalizedString("intent_log_water_nothing_added %@", comment: ""), "5")
         #expect(String(localized: error.localizedStringResource) == message)
-        #expect(mockRepository.savedDay == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
     }
 
@@ -73,7 +72,7 @@ struct LogWaterIntentTests {
         }
 
         #expect(error.total == 1.0)
-        #expect(mockRepository.savedDay == nil)
+        #expect(mockRepository.saveCalledWithDays == nil)
     }
 
     @Test func registerUndo_restoresPreviousTotal() throws {
