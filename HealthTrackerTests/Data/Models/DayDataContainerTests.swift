@@ -81,6 +81,33 @@ struct DayDataContainerTests {
         #expect(decodedDay.mood == day.mood)
     }
 
+    // MARK: - decodeSkippingBadDays
+
+    @Test func decodeSkippingBadDays_keepsGoodDaysAndCountsTheBadOnes() throws {
+        let goodDay = TestDataBuilder.makeOptimalDay()
+        let goodDayJSON = try #require(String(bytes: JSONEncoder().encode(goodDay), encoding: .utf8))
+        let data = Data("{\"days\": [\(goodDayJSON), {}, null]}".utf8)
+
+        let decoded = try DayDataContainer.decodeSkippingBadDays(from: data)
+
+        #expect(decoded.days == [goodDay])
+        #expect(decoded.skippedDayCount == 2)
+    }
+
+    @Test func decodeSkippingBadDays_emptyDays_returnsNothingSkipped() throws {
+        let decoded = try DayDataContainer.decodeSkippingBadDays(from: Data("{\"days\": []}".utf8))
+
+        #expect(decoded.days.isEmpty)
+        #expect(decoded.skippedDayCount == 0)
+    }
+
+    @Test(arguments: ["{}", "[]", "not json"])
+    func decodeSkippingBadDays_throwsWhenNotAContainer(json: String) {
+        #expect(throws: DecodingError.self) {
+            try DayDataContainer.decodeSkippingBadDays(from: Data(json.utf8))
+        }
+    }
+
     @Test func codable_handlesEmptyDays() throws {
         let emptyDay = TestDataBuilder.makeEmptyDay()
         let original = DayDataContainer(days: [emptyDay])

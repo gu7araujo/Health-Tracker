@@ -12,7 +12,7 @@ import Testing
 /// File presenter that refuses to save its changes (asked before a read) and to give up
 /// its file (asked before a replacing write), so every coordinated access to the file
 /// ends in a file coordination error.
-private final nonisolated class FailingFilePresenter: NSObject, NSFilePresenter {
+final nonisolated class FailingFilePresenter: NSObject, NSFilePresenter {
     let presentedItemURL: URL?
     let presentedItemOperationQueue = OperationQueue()
 
@@ -31,7 +31,7 @@ private final nonisolated class FailingFilePresenter: NSObject, NSFilePresenter 
 
 @MainActor
 struct ICloudDriveDataSourceTests {
-    private func makeTempDirectory() throws -> URL {
+    func makeTempDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -39,7 +39,7 @@ struct ICloudDriveDataSourceTests {
     }
 
     /// Registers a `FailingFilePresenter` on the data file; remove it when done.
-    private func blockCoordination(of directory: URL) -> FailingFilePresenter {
+    func blockCoordination(of directory: URL) -> FailingFilePresenter {
         let presenter = FailingFilePresenter(url: directory.appendingPathComponent("HealthTrackerData.json"))
         NSFileCoordinator.addFilePresenter(presenter)
         return presenter
@@ -171,9 +171,11 @@ struct ICloudDriveDataSourceTests {
 
         #expect(dataSource.load().map(\.dayData) == [optimalDay])
     }
+}
 
-    // MARK: - backUpDataFile
+// MARK: - backUpDataFile
 
+extension ICloudDriveDataSourceTests {
     @Test func backUpDataFile_copiesRawBytesWithoutReencoding() throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

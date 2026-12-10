@@ -5,6 +5,7 @@
 //  Created by Gustavo Araujo Santos on 02/07/26.
 //
 
+import CryptoKit
 import Foundation
 
 /// iCloud Drive implementation of local data storage.
@@ -20,6 +21,9 @@ final class ICloudDriveDataSource: LocalDataSourceProtocol {
     private let logger: LoggerProtocol
     private let directoryOverride: URL?
     private let fileManager: FileManager
+    /// Set when the last load could not read the data file (a read error, or a coordination
+    /// error before the read), so it returned no days and a save could replace the whole history.
+    private var lastLoadCouldNotRead = false
 
     init(
         logger: LoggerProtocol = LoggerFactory.dataLogger(category: "Storage.iCloud"),
@@ -50,52 +54,98 @@ final class ICloudDriveDataSource: LocalDataSourceProtocol {
 
     /// Loads all stored day data from the JSON file.
     /// - Returns: Array of `RecordedDayData`, or empty array if file doesn't exist or decoding fails.
+    ///   A day that fails to decode is skipped; `save` keeps a copy of the file before replacing it.
     ///   Empty entries are filtered out during the parse from `DayData` to `RecordedDayData`.
     func load() -> [RecordedDayData] {
         logger.debug("Loading data from iCloud Drive")
         let url = fileURL
         var coordinatorError: NSError?
         var result: [RecordedDayData] = []
+        lastLoadCouldNotRead = false
 
         fileCoordinator.coordinate(readingItemAt: url, options: [], error: &coordinatorError) { coordinatedURL in
             guard fileManager.fileExists(atPath: coordinatedURL.path) else {
                 return
             }
 
+            let data: Data
             do {
-                let data = try Data(contentsOf: coordinatedURL)
-                let container = try JSONDecoder().decode(DayDataContainer.self, from: data)
-                result = container.days.compactMap(RecordedDayData.init)
-                logger.info("Successfully loaded \(container.days.count) days from iCloud")
+                data = try Data(contentsOf: coordinatedURL)
+            } catch {
+                lastLoadCouldNotRead = true
+                logger.error("Failed to load from iCloud, could not read the file: \(error.localizedDescription)")
+                return
+            }
+
+            do {
+                let (days, skippedDayCount) = try DayDataContainer.decodeSkippingBadDays(from: data)
+                result = days.compactMap(RecordedDayData.init)
+                if skippedDayCount > 0 {
+                    logger.error("Loaded \(result.count) days and skipped \(skippedDayCount) undecodable days")
+                } else {
+                    logger.info("Successfully loaded \(result.count) days from iCloud")
+                }
             } catch {
                 logger.error("Failed to load from iCloud: \(error.localizedDescription)")
             }
         }
 
         if let coordinatorError {
+            lastLoadCouldNotRead = true
             logger.error("File coordination error on read: \(coordinatorError.localizedDescription)")
         }
 
         return result
     }
 
+    /// Before the data file at `url` is replaced, copies it to `HealthTrackerData.unreadable-<hash>.json`
+    /// when it doesn't fully decode, so the days this version can't read survive. The name comes from
+    /// the bytes, so copies of different files never overwrite each other. Throws when the copy fails.
+    private func keepCopyIfNotFullyReadable(at url: URL) throws {
+        guard fileManager.fileExists(atPath: url.path) else {
+            return
+        }
+        let data = try Data(contentsOf: url)
+        if let decoded = try? DayDataContainer.decodeSkippingBadDays(from: data), decoded.skippedDayCount == 0 {
+            return
+        }
+
+        let hash = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let copyURL = url.deletingLastPathComponent()
+            .appendingPathComponent("HealthTrackerData.unreadable-\(hash).json")
+        guard fileManager.createFile(atPath: copyURL.path, contents: data) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: copyURL.path])
+        }
+        logger.info("Kept a copy of the data file it could not fully read in \(copyURL.lastPathComponent)")
+    }
+
     /// Saves day data to the JSON file with pretty-printed formatting.
     /// - Parameter days: Array of `RecordedDayData` to persist.
     /// Creates intermediate directories if needed. Logs errors in DEBUG.
+    /// Writes nothing when the last load could not read the file, or when a file that doesn't
+    /// fully decode can't be copied first.
     func save(_ days: [RecordedDayData]) {
         logger.debug("Saving \(days.count) days to iCloud Drive")
+        guard !lastLoadCouldNotRead else {
+            logger.error("Skipped save: the last load could not read the data file")
+            return
+        }
         let url = fileURL
         var coordinatorError: NSError?
 
+        // The read access makes iCloud download an evicted file, so it can be checked before it's replaced
         fileCoordinator.coordinate(
-            writingItemAt: url, options: .forReplacing, error: &coordinatorError
-        ) { coordinatedURL in
+            readingItemAt: url, options: [],
+            writingItemAt: url, options: .forReplacing,
+            error: &coordinatorError
+        ) { readURL, coordinatedURL in
             do {
                 // Ensure the Documents directory exists
                 let directory = coordinatedURL.deletingLastPathComponent()
                 if !fileManager.fileExists(atPath: directory.path) {
                     try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
                 }
+                try keepCopyIfNotFullyReadable(at: readURL)
 
                 let container = DayDataContainer(days: days.map(\.dayData))
                 let encoder = JSONEncoder()
