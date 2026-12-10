@@ -683,8 +683,8 @@ if [ $# -eq 0 ]; then
   no_crash
   # Some runners' libyaml rejects this nesting at parse time, others crash the load: either way other.yml fails (#251).
   fixture load-deep 1
-  grep -qF "FAIL: other.yml is not valid YAML" <<<"$out" ||
-    must "FAIL: the check for the Claude action in other workflows crashed:"
+  grep -qE "FAIL: (other\.yml is not valid YAML|the check for the Claude action in other workflows crashed:)" <<<"$out" ||
+    fail "fixture $dir: expected 'other.yml is not valid YAML' or 'the check ... crashed:', got:"$'\n'"$out"
   # Linux's Psych raises on 0x_ and macOS's reads it as a string: either way other.yml fails.
   fixture load-integer 1
   must "FAIL: other.yml: "
