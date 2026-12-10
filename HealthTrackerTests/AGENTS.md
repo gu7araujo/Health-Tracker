@@ -28,11 +28,12 @@ Deterministic and isolated — every test is fast, repeatable, and free of real 
 </rule_3>
 
 <rule_4>
-**ASSERT ON KEYS, NOT TRANSLATIONS** — compare localized output against the localization key, so tests hold under any locale.
+**ASSERT ON KEYS, NOT TRANSLATIONS** — compare localized output against the localization key, so tests hold under any locale. Require the key to resolve first: a missing key makes both sides return the bare key, and the test passes.
 
 ```swift
-// ✅ locale-independent
+// ✅ locale-independent, and fails on a missing key
 let expected = NSLocalizedString("mood_good", comment: "")
+try #require(expected != "mood_good", "missing localization for mood_good")
 #expect(mood.localizedName == expected)
 
 // ❌ breaks outside pt-BR

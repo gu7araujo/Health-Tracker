@@ -124,8 +124,9 @@ struct WorkoutTests {
         (.medium, "workout_intensity_medium"),
         (.high, "workout_intensity_high")
     ])
-    func intensity_localizedName_usesLocalizationKey(intensity: Workout.Intensity, key: String) {
+    func intensity_localizedName_usesLocalizationKey(intensity: Workout.Intensity, key: String) throws {
         let expected = NSLocalizedString(key, comment: "")
+        try #require(expected != key, "missing localization for \(key)")
 
         #expect(intensity.localizedName == expected)
     }

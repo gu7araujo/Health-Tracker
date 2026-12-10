@@ -42,8 +42,9 @@ struct MoodTests {
         (.neutral, "mood_neutral"),
         (.sad, "mood_sad")
     ])
-    func localizedName_mappings(mood: Mood, localizationKey: String) {
+    func localizedName_mappings(mood: Mood, localizationKey: String) throws {
         let expected = NSLocalizedString(localizationKey, comment: "")
+        try #require(expected != localizationKey, "missing localization for \(localizationKey)")
         #expect(mood.localizedName == expected)
     }
 
