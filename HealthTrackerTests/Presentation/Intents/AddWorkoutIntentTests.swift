@@ -34,11 +34,10 @@ struct AddWorkoutIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let workout = try #require(mockRepository.saveDayDataCalledWith?.dayData.workouts.first)
+        let workout = try #require(mockRepository.savedDay?.dayData.workouts.first)
         #expect(workout.description == "Run")
         #expect(workout.duration.minutes == 45)
         #expect(workout.intensity == .high)
-        #expect(mockRepository.dayDataForDateCalledWith == TestDataBuilder.fixedDate)
     }
 
     @Test func run_clampsDurationToThreeHundredMinutes() throws {
@@ -46,7 +45,7 @@ struct AddWorkoutIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let workout = try #require(mockRepository.saveDayDataCalledWith?.dayData.workouts.first)
+        let workout = try #require(mockRepository.savedDay?.dayData.workouts.first)
         #expect(workout.duration.minutes == 300)
     }
 
@@ -56,7 +55,7 @@ struct AddWorkoutIntentTests {
         #expect(throws: (any Error).self) {
             try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         }
-        #expect(mockRepository.saveDayDataCalledWith == nil)
+        #expect(mockRepository.savedDay == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
     }
 
@@ -69,7 +68,7 @@ struct AddWorkoutIntentTests {
         let change = try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         // A workout logged in the app after the intent ran must survive the undo
         let yoga = Workout(description: "Yoga")
-        var current = try #require(mockRepository.saveDayDataCalledWith?.dayData)
+        var current = try #require(mockRepository.savedDay?.dayData)
         current.addWorkout(yoga)
         mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = RecordedDayData(current)
 
@@ -77,7 +76,7 @@ struct AddWorkoutIntentTests {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let workouts = try #require(mockRepository.saveDayDataCalledWith?.dayData.workouts)
+        let workouts = try #require(mockRepository.savedDay?.dayData.workouts)
         #expect(workouts == [run, yoga])
     }
 

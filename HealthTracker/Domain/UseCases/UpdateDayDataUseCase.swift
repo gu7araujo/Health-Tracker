@@ -22,26 +22,28 @@ final class UpdateDayDataUseCase {
     /// Applies a change to one day and persists it.
     /// If the change leaves the day empty, the day is removed instead, so only recorded days are stored.
     /// A change that leaves the day as it was writes nothing.
+    /// It loads the stored days once, so the day it changes and the days it saves come from the same read (#260).
     /// - Parameters:
     ///   - date: The day to change.
     ///   - change: The mutation to apply.
     /// - Returns: The day before and after the change.
     @discardableResult
     func execute(for date: Date, _ change: (inout DayData) -> Void) -> DayDataChange {
-        let before = repository.dayData(for: date)?.dayData ?? DayData(date: date)
+        var days = repository.loadAllDays()
+        let index = days.firstIndex { Calendar.current.isDate($0.dayData.date, inSameDayAs: date) }
+        let before = index.map { days[$0].dayData } ?? DayData(date: date)
         var after = before
         change(&after)
         guard after != before else { return (before, after) }
 
-        if let recorded = RecordedDayData(after) {
-            repository.saveDayData(recorded)
-            logger.info("Updated day data for date: \(date)")
-        } else {
-            repository.save(days: repository.loadAllDays().filter {
-                !Calendar.current.isDate($0.dayData.date, inSameDayAs: date)
-            })
-            logger.info("Removed now-empty day data for date: \(date)")
+        if let index {
+            days.remove(at: index)
         }
+        if let recorded = RecordedDayData(after) {
+            days.insert(recorded, at: index ?? days.endIndex)
+        }
+        repository.save(days: days)
+        logger.info("Updated day data for date: \(date)")
         return (before, after)
     }
 }

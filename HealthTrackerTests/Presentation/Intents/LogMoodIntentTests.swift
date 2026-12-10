@@ -31,9 +31,8 @@ struct LogMoodIntentTests {
 
         intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData == DayData(date: TestDataBuilder.fixedDate, water: 1.0, mood: .sad))
-        #expect(mockRepository.dayDataForDateCalledWith == TestDataBuilder.fixedDate)
     }
 
     @Test func registerUndo_restoresPreviousMood() throws {
@@ -42,13 +41,13 @@ struct LogMoodIntentTests {
             DayData(date: TestDataBuilder.fixedDate, water: 1.0, mood: .good)
         )
         let change = intent.run(with: useCase, on: TestDataBuilder.fixedDate)
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.saveDayDataCalledWith
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.savedDay
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.mood == .good)
     }
 
@@ -62,14 +61,14 @@ struct LogMoodIntentTests {
         mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = RecordedDayData(
             DayData(date: TestDataBuilder.fixedDate, mood: .neutral)
         )
-        mockRepository.saveDayDataCalledWith = nil
+        mockRepository.saveCalledWithDays = nil
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
         // The later mood stays, so the undo has nothing to write
-        #expect(mockRepository.saveDayDataCalledWith == nil)
+        #expect(mockRepository.savedDay == nil)
     }
 
     @Test func registerUndo_withSameMood_registersNoUndo() {
@@ -91,7 +90,7 @@ struct LogMoodIntentTests {
     @Test func registerUndo_withNoPriorMood_dropsTheNowEmptyDay() throws {
         let intent = makeIntent(mood: .neutral)
         let change = intent.run(with: useCase, on: TestDataBuilder.fixedDate)
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.saveDayDataCalledWith
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.savedDay
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)

@@ -20,9 +20,8 @@ struct UpdateDayDataUseCaseTests {
 
         useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = .good }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData == DayData(date: TestDataBuilder.fixedDate, mood: .good))
-        #expect(mockRepository.dayDataForDateCalledWith == TestDataBuilder.fixedDate)
     }
 
     @Test func execute_existingDay_appliesChangeAndKeepsOtherFields() throws {
@@ -33,8 +32,20 @@ struct UpdateDayDataUseCaseTests {
 
         useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = .sad }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData == DayData(date: TestDataBuilder.fixedDate, meals: [meal], water: 1.0, mood: .sad))
+    }
+
+    @Test func execute_existingDay_replacesItInPlaceAndKeepsOtherDays() throws {
+        let (useCase, mockRepository) = createUseCase()
+        let stored = try #require(RecordedDayData(DayData(date: TestDataBuilder.fixedDate, water: 1.0)))
+        let other = try #require(TestDataBuilder.makeRecordedOptimalDay(date: TestDataBuilder.fixedDatePlusOne))
+        mockRepository.loadAllDaysResult = [stored, other]
+
+        useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = .good }
+
+        let changed = try #require(RecordedDayData(DayData(date: TestDataBuilder.fixedDate, water: 1.0, mood: .good)))
+        #expect(mockRepository.saveCalledWithDays == [changed, other])
     }
 
     @Test func execute_returnsDayBeforeAndAfterChange() throws {
@@ -52,13 +63,11 @@ struct UpdateDayDataUseCaseTests {
         let (useCase, mockRepository) = createUseCase()
         let emptied = try #require(RecordedDayData(DayData(date: TestDataBuilder.fixedDate, mood: .good)))
         let other = try #require(TestDataBuilder.makeRecordedOptimalDay(date: TestDataBuilder.fixedDatePlusOne))
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = emptied
         mockRepository.loadAllDaysResult = [emptied, other]
 
         useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = nil }
 
         #expect(mockRepository.saveCalledWithDays == [other])
-        #expect(mockRepository.saveDayDataCalledWith == nil)
     }
 
     @Test func execute_changeLeavesDayUnchanged_savesNothing() throws {
@@ -69,8 +78,19 @@ struct UpdateDayDataUseCaseTests {
         let change = useCase.execute(for: TestDataBuilder.fixedDate) { $0.addWater(liters: 0.25) }
 
         #expect(change.after == stored.dayData)
-        #expect(mockRepository.saveDayDataCalledWith == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
+    }
+
+    @Test func execute_firstReadFailsThenSucceeds_keepsTheStoredDay() throws {
+        let meal = Meal(description: "Lunch")
+        let stored = try #require(RecordedDayData(DayData(date: TestDataBuilder.fixedDate, meals: [meal])))
+        let dataSource = FirstReadFailsDataSource(stored: [stored])
+        let repository = HealthDataRepository(dataSource: dataSource)
+        let useCase = UpdateDayDataUseCase(repository: repository, logger: MockLogger())
+
+        useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = .good }
+
+        #expect(dataSource.stored == [stored])
     }
 
     @Test func execute_noStoredDayAndChangeLeavesItEmpty_savesNothing() {
@@ -78,8 +98,30 @@ struct UpdateDayDataUseCaseTests {
 
         useCase.execute(for: TestDataBuilder.fixedDate) { $0.mood = nil }
 
-        #expect(mockRepository.loadAllDaysCalled == false)
         #expect(mockRepository.saveCalledWithDays == nil)
-        #expect(mockRepository.saveDayDataCalledWith == nil)
+    }
+}
+
+/// Data source whose first load can't read the file and whose later loads can. Like `ICloudDriveDataSource`,
+/// it writes nothing after a load that couldn't read the file.
+private final class FirstReadFailsDataSource: LocalDataSourceProtocol {
+    private(set) var stored: [RecordedDayData]
+    private var loadCount = 0
+    private var lastLoadFailed = false
+
+    init(stored: [RecordedDayData]) {
+        self.stored = stored
+    }
+
+    func load() -> [RecordedDayData] {
+        loadCount += 1
+        lastLoadFailed = loadCount == 1
+        return lastLoadFailed ? [] : stored
+    }
+
+    func save(_ days: [RecordedDayData]) {
+        if !lastLoadFailed {
+            stored = days
+        }
     }
 }

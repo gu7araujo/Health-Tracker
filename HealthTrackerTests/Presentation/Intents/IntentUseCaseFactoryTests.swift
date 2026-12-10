@@ -22,7 +22,7 @@ struct IntentUseCaseFactoryTests {
             useCase.executeAndNotify(for: TestDataBuilder.fixedDate) { $0.mood = .good }
         }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.mood == .good)
     }
 
