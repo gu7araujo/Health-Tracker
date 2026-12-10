@@ -24,7 +24,6 @@
 "meal_quantity_very_small" = "Very small";
 "meal_quantity_small" = "Small";
 "meal_quantity_medium" = "Medium";
-"meal_quantity_large" = "Large";
 
 /* Actions */
 "delete_action" = "Delete";
@@ -60,14 +59,12 @@
 /* Workout Intensity Options */
 "workout_intensity_low" = "Low";
 "workout_intensity_medium" = "Medium";
-"workout_intensity_high" = "High";
 
 /* Notification Messages */
 "notification_lunch" = "Log what you ate today";
 "notification_evening" = "Log your meals and workouts";
 
 /* Mood Options */
-"mood_good" = "Good";
 "mood_neutral" = "Neutral";
 "mood_sad" = "Bad";
 
