@@ -7,16 +7,19 @@
 
 import Foundation
 
-/// Actor responsible for the launch-time notification setup.
+/// Namespace for the launch-time notification setup.
 ///
 /// On the first launch it requests notification permission, once (following iOS best practices),
 /// tracked by a flag store (`UserDefaults` in production). On every launch with permission
 /// it tops the reminder window up to 30 days ahead. Dependencies are injected so every branch
 /// can be unit-tested with fakes.
 ///
-/// The actor gracefully handles permission denial and errors without crashing the app
+/// It holds no state, so it is a caseless `enum` rather than an actor: its one entry point runs
+/// on the main actor (the project default), where the launch task that calls it starts.
+///
+/// It gracefully handles permission denial and errors without crashing the app
 /// (NOTIF-03 requirement).
-actor NotificationPermissionManager {
+enum NotificationPermissionManager {
     // MARK: - Constants
 
     /// Flag key for tracking if notification permission has been requested
@@ -44,7 +47,6 @@ actor NotificationPermissionManager {
     ///   - repository: Where today's log is looked up.
     ///   - now: The launch moment the reminder window starts from.
     ///   - logger: Logger for the permission flow.
-    @MainActor
     static func setUpOnLaunch(
         flags: MigrationFlagStore = UserDefaults.standard,
         notificationService: NotificationServiceProtocol = NotificationService(),
