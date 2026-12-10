@@ -36,11 +36,17 @@ struct DayData: Codable, Equatable, Identifiable {
 
     // MARK: - Water Operations
 
-    /// Adds to the day's water total, clamped to the slider's 0–5 L range and rounded to 2 decimals.
-    /// A 0 L total leaves water unrecorded, matching how the slider treats 0.
-    mutating func addWater(liters: Double) {
-        let total = (min(max((water ?? 0) + liters, 0), 5) * 100).rounded() / 100
+    /// Sets the day's water total, clamped to the slider's 0–5 L range and rounded to 2 decimals, so a
+    /// slider value just under the one shown (1.7999999999999998 for 1.8 L) is rated as shown.
+    /// A 0 L total leaves water unrecorded.
+    mutating func setWater(liters: Double) {
+        let total = (min(max(liters, 0), 5) * 100).rounded() / 100
         water = total > 0 ? total : nil
+    }
+
+    /// Adds to the day's water total, with the same clamping and rounding as `setWater(liters:)`.
+    mutating func addWater(liters: Double) {
+        setWater(liters: (water ?? 0) + liters)
     }
 
     // MARK: - Meal Operations

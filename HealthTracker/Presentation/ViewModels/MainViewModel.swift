@@ -108,8 +108,7 @@ final class MainViewModel {
             return
         }
         logger.debug("Updating water intake to \(value)L")
-        // If value is 0, treat it as removing the water information
-        days[index].water = value > 0 ? value : nil
+        days[index].setWater(liters: value)
         persistChanges()
         logger.info("Water intake updated successfully")
     }

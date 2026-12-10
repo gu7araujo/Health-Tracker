@@ -46,6 +46,27 @@ struct MainViewModelWaterMoodTests {
         #expect(viewModel.currentDayData?.water == nil)
     }
 
+    /// A slider at 1.8 L can emit 1.7999999999999998; the day must still rate at 1.8 L.
+    @Test func updateWater_atOptimalThresholdFromSlider_ratesDayOptimal() throws {
+        let (viewModel, mockRepository) = createViewModel()
+        var day = TestDataBuilder.makeOptimalDay()
+        day.water = nil
+        mockRepository.loadAllDaysResult = try [#require(RecordedDayData(day))]
+        viewModel.selectedDate = day.date
+        viewModel.loadData()
+        viewModel.updateWater(1.7999999999999998)
+        #expect(viewModel.currentDayStatus == .optimal)
+    }
+
+    @Test func updateWater_fromSlider_persistsRoundedWater() {
+        let (viewModel, mockRepository) = createViewModel()
+        mockRepository.loadAllDaysResult = []
+        viewModel.loadData()
+        viewModel.selectedDate = TestDataBuilder.fixedDate
+        viewModel.updateWater(1.7999999999999998)
+        #expect(mockRepository.saveCalledWithDays?.first?.dayData.water == 1.8)
+    }
+
     @Test func waterIntake_getter_returnsCurrentWater() {
         let (viewModel, mockRepository) = createViewModel()
         mockRepository.loadAllDaysResult = []
