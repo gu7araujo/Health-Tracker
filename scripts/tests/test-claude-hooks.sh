@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the Claude Code hooks in .claude/hooks (format-swift.sh, then the routing hooks:
 # layer-docs.sh, skill-loaded.sh, skill-required.sh, concurrency-skill.sh, xcodebuild-runner.sh,
-# bootstrap-check.sh, swift-bash-edits.sh, gate-reminder.sh) and their wiring in .claude/settings.json, by feeding each
+# bootstrap-check.sh, swift-bash-edits.sh, swift-bash-writes.sh, gate-reminder.sh) and their wiring in .claude/settings.json, by feeding each
 # hook JSON for files in a temp dir. Set TEST_TMPDIR to choose where.
 set -uo pipefail
 
@@ -9,7 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HOOK="$ROOT/.claude/hooks/format-swift.sh"
 FIXTURES="$ROOT/scripts/tests/fixtures/hooks"
 WORK="$(mktemp -d "${TEST_TMPDIR:-${TMPDIR:-/tmp}}/test-claude-hooks.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+# The swift-bash-writes section adds a worktree of this repo under WORK: prune its entry too.
+trap 'rm -rf "$WORK"; git -C "$ROOT" worktree prune 2>/dev/null' EXIT
 failures=0
 # Inside a git hook or `rebase --exec`, these would point the hook's checkout lookup at this repo.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
@@ -574,6 +575,90 @@ for command in "sed -n 1,20p x.swift" "sed 's/a/b/' x.swift > /dev/null" "cat x.
   [ -z "$out" ] || fail "a command that writes no .swift file should pass: $command ($out)"
 done
 hook_wired PreToolUse swift-bash-edits.sh Bash
+
+# swift-bash-writes.sh: a Bash command that writes a .swift file in the checkout, however it writes it
+# (a python script, bash -c, a codemod), gets the same format and lint as an Edit. PreToolUse marks
+# the time; PostToolUse runs the checkout's format-swift.sh on each .swift file changed since that
+# differs from HEAD or is new. It runs only in this project's checkouts, so REPO is a worktree of it.
+REPO="$WORK/bash-writes"
+git -C "$ROOT" worktree add -q --detach "$REPO" HEAD && mkdir -p "$REPO/build"
+# bash_hook <event> [cwd] -> sets out (stderr), code
+bash_hook() {
+  out="$(jq -n --arg event "$1" --arg cwd "${2:-$REPO}" '{hook_event_name: $event, tool_name: "Bash",
+    session_id: "bw1", tool_use_id: "toolu_1", cwd: $cwd, tool_input: {command: "python3 fix.py"}}' |
+    "$HOOKS/swift-bash-writes.sh" 2>&1 >/dev/null)"
+  code=$?
+}
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/Before.swift"
+touch -t 202001010000 "$REPO/Before.swift"
+bash_hook PreToolUse
+[ "$code" -eq 0 ] && [ -z "$out" ] || fail "swift-bash-writes PreToolUse should be silent (got $code): $out"
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/Written.swift"
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/build/Generated.swift"
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/notes.txt"
+bash_hook PostToolUse
+[ "$code" -eq 0 ] || fail "a clean Bash-written .swift file should exit 0 (got $code): $out"
+diff -q "$REPO/Written.swift" "$FIXTURES/Formatted.swift.fixture" >/dev/null ||
+  fail "a .swift file a Bash command wrote should be formatted"
+for untouched in Before.swift build/Generated.swift notes.txt; do
+  diff -q "$REPO/$untouched" "$FIXTURES/Unformatted.swift.fixture" >/dev/null ||
+    fail "swift-bash-writes should leave $untouched alone (changed before the command, under build/ or not Swift)"
+done
+bash_hook PreToolUse
+cp "$FIXTURES/LintViolation.swift.fixture" "$REPO/Caster.swift"
+bash_hook PostToolUseFailure
+[ "$code" -eq 2 ] || fail "a lint violation in a Bash-written .swift file should exit 2 (got $code)"
+[[ "$out" == *force_cast* ]] || fail "the violation should reach the agent on stderr: $out"
+bash_hook PostToolUse
+[ "$code" -eq 0 ] && [ -z "$out" ] || fail "with no PreToolUse mark, PostToolUse should be silent (got $code): $out"
+# A file the command touched that still equals HEAD (a checkout, merge or pull brought it in) is
+# left alone, so a branch switch doesn't format and lint the files it changed.
+rm "$REPO/Written.swift" "$REPO/Caster.swift"
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/Committed.swift"
+git -C "$REPO" add Committed.swift &&
+  git -C "$REPO" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --no-verify -m fixture
+bash_hook PreToolUse
+touch "$REPO/Committed.swift"
+bash_hook PostToolUse
+[ "$code" -eq 0 ] && [ -z "$out" ] || fail "a touched file equal to HEAD should be skipped (got $code): $out"
+diff -q "$REPO/Committed.swift" "$FIXTURES/Unformatted.swift.fixture" >/dev/null ||
+  fail "swift-bash-writes should leave a file equal to HEAD alone"
+# A file moved in keeps its old modification time; its status change time still counts.
+cp "$FIXTURES/Unformatted.swift.fixture" "$WORK/Moved.swift" && touch -t 202001010000 "$WORK/Moved.swift"
+bash_hook PreToolUse
+mv "$WORK/Moved.swift" "$REPO/Moved.swift"
+bash_hook PostToolUse
+[ "$code" -eq 0 ] || fail "a clean moved-in .swift file should exit 0 (got $code): $out"
+diff -q "$REPO/Moved.swift" "$FIXTURES/Formatted.swift.fixture" >/dev/null ||
+  fail "a .swift file moved into the checkout should be formatted"
+rm "$REPO/Moved.swift"
+# A file name that starts with a dash is a path, not an option.
+bash_hook PreToolUse
+cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/-dash.swift"
+bash_hook PostToolUse
+[ "$code" -eq 0 ] || fail "a clean -dash.swift should exit 0 (got $code): $out"
+diff -q "$REPO/-dash.swift" "$FIXTURES/Formatted.swift.fixture" >/dev/null ||
+  fail "a .swift file whose name starts with - should be formatted"
+rm -- "$REPO/-dash.swift"
+# More than 30 changed files: one note to run the gate, instead of a check per file.
+bash_hook PreToolUse
+for i in $(seq 1 31); do cp "$FIXTURES/Unformatted.swift.fixture" "$REPO/Bulk$i.swift"; done
+bash_hook PostToolUse
+[ "$code" -eq 2 ] && [[ "$out" == *"31 .swift files"*"scripts/quality --fast"* ]] ||
+  fail "a bulk Bash write should name the count and the gate (got $code): $out"
+diff -q "$REPO/Bulk1.swift" "$FIXTURES/Unformatted.swift.fixture" >/dev/null ||
+  fail "a bulk Bash write should not be checked file by file"
+# Another repository (a clone the agent works in) is not this project's: nothing runs there.
+FOREIGN="$WORK/foreign"
+git init -q "$FOREIGN"
+bash_hook PreToolUse "$FOREIGN"
+cp "$FIXTURES/Unformatted.swift.fixture" "$FOREIGN/Theirs.swift"
+bash_hook PostToolUse "$FOREIGN"
+[ "$code" -eq 0 ] && [ -z "$out" ] || fail "swift-bash-writes should stay silent in another repository (got $code): $out"
+diff -q "$FOREIGN/Theirs.swift" "$FIXTURES/Unformatted.swift.fixture" >/dev/null ||
+  fail "swift-bash-writes should not touch another repository's files"
+git -C "$ROOT" worktree remove --force "$REPO"
+for event in PreToolUse PostToolUse PostToolUseFailure; do hook_wired "$event" swift-bash-writes.sh Bash; done
 
 # gate-reminder.sh: a session stopping with Swift changed on the branch since the last green gate run
 # (build/quality.json) is sent back to run the gate: a block whose reason Claude reads, once per

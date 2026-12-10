@@ -87,6 +87,10 @@
           },
           {
             "type": "command",
+            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/swift-bash-writes.sh; [ ! -x \"$hook\" ] || \"$hook\""
+          },
+          {
+            "type": "command",
             "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/skill-required.sh; [ ! -x \"$hook\" ] || \"$hook\""
           }
         ]
@@ -112,6 +116,15 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/swift-bash-writes.sh; [ ! -x \"$hook\" ] || \"$hook\""
+          }
+        ]
+      },
+      {
         "matcher": "Skill",
         "hooks": [
           {
@@ -128,6 +141,15 @@
           {
             "type": "command",
             "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/concurrency-skill.sh; [ ! -x \"$hook\" ] || \"$hook\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hook=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/swift-bash-writes.sh; [ ! -x \"$hook\" ] || \"$hook\""
           }
         ]
       }
