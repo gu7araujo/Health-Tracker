@@ -76,31 +76,15 @@ struct MoodTests {
 
     // MARK: - Codable Tests
 
-    @Test func codable_roundTrip_good() throws {
-        let original = Mood.good
-
-        let encoded = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(Mood.self, from: encoded)
-
-        #expect(decoded == original)
-    }
-
-    @Test func codable_roundTrip_neutral() throws {
-        let original = Mood.neutral
-
-        let encoded = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(Mood.self, from: encoded)
-
-        #expect(decoded == original)
-    }
-
-    @Test func codable_roundTrip_sad() throws {
-        let original = Mood.sad
-
-        let encoded = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(Mood.self, from: encoded)
-
-        #expect(decoded == original)
+    @Test("Each mood encodes to, and decodes from, the JSON string saved days store", arguments: [
+        (Mood.good, #""Good""#),
+        (.neutral, #""Neutral""#),
+        (.sad, #""Sad""#)
+    ])
+    func codable_matchesStoredJSON(mood: Mood, json: String) throws {
+        let encoded = try JSONEncoder().encode(mood)
+        #expect(String(bytes: encoded, encoding: .utf8) == json)
+        #expect(try JSONDecoder().decode(Mood.self, from: Data(json.utf8)) == mood)
     }
 
     // MARK: - Equatable Tests

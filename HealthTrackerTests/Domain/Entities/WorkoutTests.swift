@@ -131,13 +131,16 @@ struct WorkoutTests {
         #expect(intensity.localizedName == expected)
     }
 
-    @Test func intensity_codable_roundTrip() throws {
-        for intensity in Workout.Intensity.allCases {
-            let encoded = try JSONEncoder().encode(intensity)
-            let decoded = try JSONDecoder().decode(Workout.Intensity.self, from: encoded)
-
-            #expect(decoded == intensity)
-        }
+    /// Renumbering a case would silently change every stored workout's intensity; a round trip can't catch that.
+    @Test("Each intensity encodes to, and decodes from, the JSON integer saved workouts store", arguments: [
+        (Workout.Intensity.low, "0"),
+        (.medium, "1"),
+        (.high, "2")
+    ])
+    func intensity_codable_matchesStoredJSON(intensity: Workout.Intensity, json: String) throws {
+        let encoded = try JSONEncoder().encode(intensity)
+        #expect(String(bytes: encoded, encoding: .utf8) == json)
+        #expect(try JSONDecoder().decode(Workout.Intensity.self, from: Data(json.utf8)) == intensity)
     }
 
     // MARK: - Workout Initialization Tests
