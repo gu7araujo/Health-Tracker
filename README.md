@@ -340,7 +340,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
   - `gh pr merge`.
 
   A cloud session pushes with a plain `git push`: the pre-push hook skips the gate off macOS, and the session dispatches CI on the branch (`.agents/skills/quality-gate/CLOUD.md`).
-- A Claude Code hook (`.claude/hooks/format-swift.sh`) formats and lints every Swift file an agent edits, so it sees violations immediately. If SwiftFormat or SwiftLint can't run, the hook reports that as an error instead of passing. Another (`swift-bash-edits.sh`) refuses a Bash command that writes a `.swift` file in the checkout, so agents' Swift edits go through the first.
+- A Claude Code hook (`.claude/hooks/format-swift.sh`) formats and lints every Swift file an agent edits, so it sees violations immediately. If SwiftFormat or SwiftLint can't run, the hook reports that as an error instead of passing. Another (`swift-bash-edits.sh`) refuses a Bash command that writes a `.swift` file in the checkout, so agents' Swift edits go through the first. A third (`swift-bash-writes.sh`) gives the same check to any `.swift` file a Bash command still writes in its own checkout, such as one a script writes.
 - Agents open PRs **ready for review**, so every push runs CI and the `claude-review` bot (except an event by the `@claude` bot, such as its push or its opening or readying the PR, or by Dependabot: these skip `claude-review` and the skipped check passes the ruleset, so review those commits yourself before merging). They run `CI=true scripts/quality --full` locally, push, open the PR and wait for the checks. If `test` goes red, the agent reproduces it locally, fixes it and pushes again; a failure it can't reproduce locally, or a red run after a fix that was green locally, comes to you as a report instead. You review and merge.
 
 ## Script reference
@@ -360,7 +360,7 @@ Agents follow [`AGENTS.md`](AGENTS.md) (Quality Gates section) and the `quality-
 | `.github/workflows/` | `ci.yml` (PRs, pushes to `main`), `weekly.yml` (schedule) and `claude-code-review.yml` (AI review of non-draft PRs, on Linux) |
 | `.githooks/` | pre-commit and pre-push hooks |
 | `.claude/hooks/format-swift.sh` | Claude Code hook that formats and lints each edited Swift file |
-| `.claude/hooks/` (others) | Claude Code hooks that route agents: `layer-docs.sh`, `skill-loaded.sh`, `skill-required.sh`, `concurrency-skill.sh`, `xcodebuild-runner.sh`, `bootstrap-check.sh`, `swift-bash-edits.sh`, `gate-reminder.sh` (each header is its spec; tests in `scripts/tests/test-claude-hooks.sh`) |
+| `.claude/hooks/` (others) | Claude Code hooks that route agents: `layer-docs.sh`, `skill-loaded.sh`, `skill-required.sh`, `concurrency-skill.sh`, `xcodebuild-runner.sh`, `bootstrap-check.sh`, `swift-bash-edits.sh`, `swift-bash-writes.sh`, `gate-reminder.sh` (each header is its spec; tests in `scripts/tests/test-claude-hooks.sh`) |
 | `t3.json` | T3 Code project actions: runs `scripts/bootstrap` in each new T3 Code worktree once imported in Settings → Projects → Actions |
 
 If you change a script, run its tests:
