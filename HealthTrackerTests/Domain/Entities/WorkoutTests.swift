@@ -131,9 +131,8 @@ struct WorkoutTests {
         #expect(intensity.localizedName == expected)
     }
 
-    /// Saved workouts store intensity as this JSON integer: renumbering a case would silently change
-    /// every stored workout's intensity, which a round trip alone can't catch.
-    @Test(arguments: [
+    /// Renumbering a case would silently change every stored workout's intensity; a round trip can't catch that.
+    @Test("Each intensity encodes to, and decodes from, the JSON integer saved workouts store", arguments: [
         (Workout.Intensity.low, "0"),
         (.medium, "1"),
         (.high, "2")

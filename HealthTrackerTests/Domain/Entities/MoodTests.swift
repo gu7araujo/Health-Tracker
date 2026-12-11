@@ -76,8 +76,7 @@ struct MoodTests {
 
     // MARK: - Codable Tests
 
-    /// Saved days store each mood as this JSON string, so the encoding is pinned, not only round-tripped.
-    @Test(arguments: [
+    @Test("Each mood encodes to, and decodes from, the JSON string saved days store", arguments: [
         (Mood.good, #""Good""#),
         (.neutral, #""Neutral""#),
         (.sad, #""Sad""#)
