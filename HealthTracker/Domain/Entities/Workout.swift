@@ -38,8 +38,8 @@ struct Workout: Identifiable, Codable, Equatable {
     /// Physical intensity level of the workout
     enum Intensity: Int, Codable, CaseIterable {
         case low = 0
-        case medium = 1
-        case high = 2
+        case medium = 2
+        case high = 1
 
         var localizedName: String {
             switch self {
