@@ -34,9 +34,8 @@ struct AddMealIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.meals.map(\.items) == [["Rice", "beans", "salad"]])
-        #expect(mockRepository.dayDataForDateCalledWith == TestDataBuilder.fixedDate)
     }
 
     @Test func run_withoutSatisfaction_usesSizeDefault() throws {
@@ -44,7 +43,7 @@ struct AddMealIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let meal = try #require(mockRepository.saveDayDataCalledWith?.dayData.meals.first)
+        let meal = try #require(mockRepository.savedDay?.dayData.meals.first)
         #expect(meal.quantity == .medium)
         #expect(meal.satisfaction == .eighty)
     }
@@ -54,7 +53,7 @@ struct AddMealIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let meal = try #require(mockRepository.saveDayDataCalledWith?.dayData.meals.first)
+        let meal = try #require(mockRepository.savedDay?.dayData.meals.first)
         #expect(meal.quantity == .large)
         #expect(meal.satisfaction == .thirty)
     }
@@ -68,7 +67,7 @@ struct AddMealIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let meals = try #require(mockRepository.saveDayDataCalledWith?.dayData.meals)
+        let meals = try #require(mockRepository.savedDay?.dayData.meals)
         #expect(meals.map(\.items) == [["Breakfast"], ["Dinner"]])
         #expect(meals.first == breakfast)
     }
@@ -79,7 +78,6 @@ struct AddMealIntentTests {
         #expect(throws: (any Error).self) {
             try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         }
-        #expect(mockRepository.saveDayDataCalledWith == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
     }
 
@@ -92,7 +90,7 @@ struct AddMealIntentTests {
         let change = try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
         // A meal logged in the app after the intent ran must survive the undo
         let lunch = Meal(description: "Lunch")
-        var current = try #require(mockRepository.saveDayDataCalledWith?.dayData)
+        var current = try #require(mockRepository.savedDay?.dayData)
         current.addMeal(lunch)
         mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = RecordedDayData(current)
 
@@ -100,7 +98,7 @@ struct AddMealIntentTests {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let meals = try #require(mockRepository.saveDayDataCalledWith?.dayData.meals)
+        let meals = try #require(mockRepository.savedDay?.dayData.meals)
         #expect(meals == [breakfast, lunch])
     }
 

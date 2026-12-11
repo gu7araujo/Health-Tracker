@@ -23,11 +23,18 @@ final class MockHealthDataRepository: HealthDataRepositoryProtocol {
     var dayDataForDateCalledWith: Date?
     var loadAllDaysCalled = false
 
+    /// The first day of the last `save(days:)`, for tests that store a single day.
+    var savedDay: RecordedDayData? {
+        saveCalledWithDays?.first
+    }
+
     // MARK: - Protocol Implementation
 
+    /// Returns `loadAllDaysResult` followed by the `dayDataForDateResult` days, oldest first,
+    /// so a day stubbed for `dayData(for:)` is also among all the stored days.
     func loadAllDays() -> [RecordedDayData] {
         loadAllDaysCalled = true
-        return loadAllDaysResult
+        return loadAllDaysResult + dayDataForDateResult.values.sorted { $0.dayData.date < $1.dayData.date }
     }
 
     func save(days: [RecordedDayData]) {

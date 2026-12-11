@@ -31,9 +31,8 @@ struct LogWaterIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.water == 1.25)
-        #expect(mockRepository.dayDataForDateCalledWith == TestDataBuilder.fixedDate)
     }
 
     @Test func run_roundsMillilitersToTheNearestCentiliter() throws {
@@ -42,7 +41,7 @@ struct LogWaterIntentTests {
 
         try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.water == 0.24)
     }
 
@@ -59,7 +58,6 @@ struct LogWaterIntentTests {
         #expect(error.total == 5.0)
         let message = String(format: NSLocalizedString("intent_log_water_nothing_added %@", comment: ""), "5")
         #expect(String(localized: error.localizedStringResource) == message)
-        #expect(mockRepository.saveDayDataCalledWith == nil)
         #expect(mockRepository.saveCalledWithDays == nil)
     }
 
@@ -74,7 +72,7 @@ struct LogWaterIntentTests {
         }
 
         #expect(error.total == 1.0)
-        #expect(mockRepository.saveDayDataCalledWith == nil)
+        #expect(mockRepository.saveCalledWithDays == nil)
     }
 
     @Test func registerUndo_restoresPreviousTotal() throws {
@@ -83,13 +81,13 @@ struct LogWaterIntentTests {
             DayData(date: TestDataBuilder.fixedDate, water: 1.0)
         )
         let change = try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.saveDayDataCalledWith
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.savedDay
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.water == 1.0)
     }
 
@@ -108,7 +106,7 @@ struct LogWaterIntentTests {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.water == 1.25)
     }
 
@@ -119,20 +117,20 @@ struct LogWaterIntentTests {
             DayData(date: TestDataBuilder.fixedDate, water: 4.8)
         )
         let change = try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.saveDayDataCalledWith
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.savedDay
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)
         }
 
-        let saved = try #require(mockRepository.saveDayDataCalledWith)
+        let saved = try #require(mockRepository.savedDay)
         #expect(saved.dayData.water == 4.8)
     }
 
     @Test func registerUndo_withNoPriorWater_dropsTheNowEmptyDay() throws {
         let intent = makeIntent(amount: 250)
         let change = try intent.run(with: useCase, on: TestDataBuilder.fixedDate)
-        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.saveDayDataCalledWith
+        mockRepository.dayDataForDateResult[TestDataBuilder.fixedDate] = mockRepository.savedDay
 
         try UndoManager.registerAndUndo(against: mockRepository) {
             intent.registerUndo(on: $0, useCase: $1, change: change)
