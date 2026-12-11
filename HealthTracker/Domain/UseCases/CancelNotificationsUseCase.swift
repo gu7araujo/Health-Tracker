@@ -24,10 +24,18 @@ import Foundation
 final nonisolated class CancelNotificationsUseCase: Sendable {
     private let notificationService: NotificationServiceProtocol
     private let logger: LoggerProtocol
+    private let calendar: Calendar
 
-    init(notificationService: NotificationServiceProtocol, logger: LoggerProtocol) {
+    /// - Parameter calendar: The calendar whose time zone decides which day's reminders are cancelled.
+    ///   The default follows the device's time zone as it changes, since the use case outlives a trip.
+    init(
+        notificationService: NotificationServiceProtocol,
+        logger: LoggerProtocol,
+        calendar: Calendar = .autoupdatingCurrent
+    ) {
         self.notificationService = notificationService
         self.logger = logger
+        self.calendar = calendar
     }
 
     /// Cancels all notifications for today (both pending and delivered).
@@ -38,13 +46,12 @@ final nonisolated class CancelNotificationsUseCase: Sendable {
     /// The operation persists automatically through iOS notification system, so it
     /// survives force-quit without additional state management (satisfies NOTIF-14).
     ///
-    /// Day boundary logic matches app's existing Calendar.current.isDate pattern
-    /// for consistency (satisfies NOTIF-13).
+    /// The init's `calendar` decides which day `now` falls in (satisfies NOTIF-13).
     ///
     /// - Parameter now: A moment in the day whose reminders are cancelled.
     @concurrent func execute(now: Date = Date()) async {
         // Today's identifiers (NOTIF-13)
-        let reminders = ReminderIdentifiers(forDayOf: now)
+        let reminders = ReminderIdentifiers(forDayOf: now, in: calendar)
         let identifiers = [reminders.lunch, reminders.evening]
 
         logger.debug("Canceling notifications: \(identifiers)")
