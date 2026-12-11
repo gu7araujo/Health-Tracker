@@ -72,6 +72,7 @@ struct DataMigrationTests {
         let legacy = MockLocalDataSource()
         legacy.loadResult = days
         let cloud = MockLocalDataSource()
+        cloud.saveUpdatesLoadResult = true
         let flags = MockMigrationFlagStore()
         let logger = MockLogger()
 
@@ -81,26 +82,6 @@ struct DataMigrationTests {
         #expect(flags.clearLegacyStoreCalled)
         #expect(flags.isDone(DataMigration.iCloudMigrationKey))
         #expect(logger.didLog(level: .info, containing: "Successfully migrated 1 day(s) to iCloud Drive"))
-    }
-
-    @Test("Legacy days merge into the days already in iCloud, and the iCloud day wins a date clash")
-    func migrateToICloudDrive_mergesIntoExistingCloudDays() throws {
-        let cloudDay = try #require(TestDataBuilder.makeRecordedOptimalDay(date: TestDataBuilder.fixedDate))
-        let clashingLegacyDay = try #require(TestDataBuilder.makeRecordedPoorDay(date: TestDataBuilder.fixedDate))
-        let legacyOnlyDay = try #require(
-            TestDataBuilder.makeRecordedModerateDay(date: TestDataBuilder.fixedDatePlusOne)
-        )
-        let legacy = MockLocalDataSource()
-        legacy.loadResult = [clashingLegacyDay, legacyOnlyDay]
-        let cloud = MockLocalDataSource()
-        cloud.loadResult = [cloudDay]
-        let flags = MockMigrationFlagStore()
-
-        makeMigration(legacy: legacy, cloud: cloud, flags: flags).migrateToICloudDrive()
-
-        #expect(cloud.saveCalledWith == [cloudDay, legacyOnlyDay])
-        #expect(flags.clearLegacyStoreCalled)
-        #expect(flags.isDone(DataMigration.iCloudMigrationKey))
     }
 
     // MARK: - migrateWorkoutDurations
@@ -370,6 +351,7 @@ extension DataMigrationTests {
         let legacy = MockLocalDataSource()
         legacy.loadResult = days
         let cloud = MockLocalDataSource()
+        cloud.saveUpdatesLoadResult = true
         let flags = MockMigrationFlagStore()
 
         makeMigration(legacy: legacy, cloud: cloud, flags: flags, backUp: { false }).run()

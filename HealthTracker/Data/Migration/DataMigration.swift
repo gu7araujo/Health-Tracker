@@ -96,7 +96,7 @@ struct DataMigration {
     /// - Safe to call multiple times; only runs the actual migration once.
     /// - Empty day entries are automatically filtered out during the load (via `RecordedDayData` parsing).
     /// - Merges into the days already in iCloud; a legacy day whose date iCloud already holds is dropped.
-    /// - Cleans up old UserDefaults data after successful migration.
+    /// - Cleans up old UserDefaults data only once iCloud holds every migrated day; otherwise retries next launch.
     func migrateToICloudDrive() {
         guard !flags.isDone(Self.iCloudMigrationKey) else {
             return
@@ -112,16 +112,27 @@ struct DataMigration {
 
         // Another device may already have written days to iCloud: keep them, and its copy wins a date clash
         let cloudDays = cloudSource.load()
-        let legacyOnlyDays = existingData.filter { legacyDay in
-            !cloudDays.contains { Calendar.current.isDate($0.dayData.date, inSameDayAs: legacyDay.dayData.date) }
+        let legacyOnlyDays = existingData.filter { !Self.holdsDay(of: $0, in: cloudDays) }
+        if !legacyOnlyDays.isEmpty {
+            cloudSource.save(cloudDays + legacyOnlyDays)
+
+            // A save can write nothing (the load couldn't read the file): keep the legacy store and retry next launch
+            let savedDays = cloudSource.load()
+            guard legacyOnlyDays.allSatisfy({ Self.holdsDay(of: $0, in: savedDays) }) else {
+                logger.error("Kept the legacy store: iCloud doesn't hold the migrated days; will retry next launch")
+                return
+            }
         }
-        cloudSource.save(cloudDays + legacyOnlyDays)
 
         // Clean up old UserDefaults data
         flags.clearLegacyStore()
         flags.markDone(Self.iCloudMigrationKey)
 
         logger.info("Successfully migrated \(legacyOnlyDays.count) day(s) to iCloud Drive")
+    }
+
+    private static func holdsDay(of day: RecordedDayData, in days: [RecordedDayData]) -> Bool {
+        days.contains { Calendar.current.isDate($0.dayData.date, inSameDayAs: day.dayData.date) }
     }
 
     /// Migrates workout durations from old format to new format on disk.
