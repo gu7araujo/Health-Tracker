@@ -95,6 +95,7 @@ struct DataMigration {
     /// Migrates existing data from UserDefaults to iCloud Drive if not already done.
     /// - Safe to call multiple times; only runs the actual migration once.
     /// - Empty day entries are automatically filtered out during the load (via `RecordedDayData` parsing).
+    /// - Merges into the days already in iCloud; a legacy day whose date iCloud already holds is dropped.
     /// - Cleans up old UserDefaults data after successful migration.
     func migrateToICloudDrive() {
         guard !flags.isDone(Self.iCloudMigrationKey) else {
@@ -109,13 +110,18 @@ struct DataMigration {
             return
         }
 
-        cloudSource.save(existingData)
+        // Another device may already have written days to iCloud: keep them, and its copy wins a date clash
+        let cloudDays = cloudSource.load()
+        let legacyOnlyDays = existingData.filter { legacyDay in
+            !cloudDays.contains { Calendar.current.isDate($0.dayData.date, inSameDayAs: legacyDay.dayData.date) }
+        }
+        cloudSource.save(cloudDays + legacyOnlyDays)
 
         // Clean up old UserDefaults data
         flags.clearLegacyStore()
         flags.markDone(Self.iCloudMigrationKey)
 
-        logger.info("Successfully migrated \(existingData.count) day(s) to iCloud Drive")
+        logger.info("Successfully migrated \(legacyOnlyDays.count) day(s) to iCloud Drive")
     }
 
     /// Migrates workout durations from old format to new format on disk.
