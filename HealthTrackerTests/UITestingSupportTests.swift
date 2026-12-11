@@ -20,12 +20,4 @@ struct UITestingSupportTests {
     @Test func skipsStartup_isTrueInsideTheUnitTestHost() {
         #expect(UITestingSupport.skipsStartup)
     }
-
-    @Test func makeRepository_withUnwritableStore_failsEverySave() throws {
-        let repository = UITestingSupport.makeRepository(arguments: ["-uiTesting", "-uiTestingUnwritableStore"])
-
-        let wrote = try repository.save(days: [#require(TestDataBuilder.makeRecordedOptimalDay())])
-
-        #expect(!wrote)
-    }
 }

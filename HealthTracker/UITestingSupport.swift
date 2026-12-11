@@ -29,11 +29,10 @@ enum UITestingSupport {
 
     /// Production repository, or one backed by this launch's temp directory when UI testing.
     /// With `-uiTestingUnwritableStore` too, every save fails: no directory can be created under `/dev/null`.
-    static func makeRepository(
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> HealthDataRepositoryProtocol {
-        guard arguments.contains("-uiTesting") else { return HealthDataRepository() }
-        let store = arguments.contains("-uiTestingUnwritableStore") ? URL(filePath: "/dev/null/store") : directory
+    static func makeRepository() -> HealthDataRepositoryProtocol {
+        guard isActive else { return HealthDataRepository() }
+        let unwritable = ProcessInfo.processInfo.arguments.contains("-uiTestingUnwritableStore")
+        let store = unwritable ? URL(filePath: "/dev/null/store") : directory
         return HealthDataRepository(dataSource: ICloudDriveDataSource(directoryOverride: store))
     }
 }
