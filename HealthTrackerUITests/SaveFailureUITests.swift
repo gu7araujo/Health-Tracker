@@ -25,7 +25,7 @@ final class SaveFailureUITests: HealthTrackerUITestCase {
             scrollTo(good)
             assertExists(good).tap()
             dismissAlert(titled: "Alteração não salva")
-            XCTAssertFalse(good.isSelected)
+            XCTAssertTrue(waitUntil { !good.isSelected }, "The mood that wasn't saved still shows as selected")
         }
     }
 
