@@ -14,6 +14,8 @@ final class MockLocalDataSource: LocalDataSourceProtocol {
     // MARK: - Stored Results
 
     var loadResult: [RecordedDayData] = []
+    /// What `save` returns: `false` stands for a write that was skipped or failed.
+    var saveResult = true
 
     // MARK: - Call Tracking
 
@@ -27,7 +29,8 @@ final class MockLocalDataSource: LocalDataSourceProtocol {
         return loadResult
     }
 
-    func save(_ days: [RecordedDayData]) {
+    func save(_ days: [RecordedDayData]) -> Bool {
         saveCalledWith = days
+        return saveResult
     }
 }

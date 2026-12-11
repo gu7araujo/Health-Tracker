@@ -109,7 +109,12 @@ struct DataMigration {
             return
         }
 
-        cloudSource.save(existingData)
+        guard cloudSource.save(existingData) else {
+            // No retry: it would replace days logged in iCloud since. The legacy store keeps the days (#254)
+            logger.error("Kept the legacy store: the iCloud save didn't write")
+            flags.markDone(Self.iCloudMigrationKey)
+            return
+        }
 
         // Clean up old UserDefaults data
         flags.clearLegacyStore()
@@ -149,14 +154,7 @@ struct DataMigration {
 
         // Re-save all data to persist the new format to disk
         // This ensures the JSON file is updated from old format (integers) to new format ({"minutes": X})
-        if !allRecordedDays.isEmpty {
-            cloudSource.save(allRecordedDays)
-            logger.info("Re-saved \(allRecordedDays.count) day(s) with new duration format")
-        } else {
-            logger.debug("No data to migrate")
-        }
-
-        flags.markDone(Self.durationMigrationKey)
+        reSave(allRecordedDays, with: "new duration format", markingDone: Self.durationMigrationKey)
     }
 
     /// Migrates meals from legacy single `description` string to `items` array on disk.
@@ -176,14 +174,7 @@ struct DataMigration {
 
         // Re-save all data to persist the new format to disk
         // This ensures the JSON file is updated from old format ("description") to new format ("items")
-        if !allRecordedDays.isEmpty {
-            cloudSource.save(allRecordedDays)
-            logger.info("Re-saved \(allRecordedDays.count) day(s) with new meal items format")
-        } else {
-            logger.debug("No data to migrate")
-        }
-
-        flags.markDone(Self.mealItemsMigrationKey)
+        reSave(allRecordedDays, with: "new meal items format", markingDone: Self.mealItemsMigrationKey)
     }
 
     /// Migrates workouts to persist the newly added `intensity` field on disk.
@@ -203,13 +194,20 @@ struct DataMigration {
 
         // Re-save all data to persist the new format to disk
         // This ensures the JSON file gains the `intensity` field for existing workouts
-        if !allRecordedDays.isEmpty {
-            cloudSource.save(allRecordedDays)
-            logger.info("Re-saved \(allRecordedDays.count) day(s) with workout intensity field")
-        } else {
-            logger.debug("No data to migrate")
-        }
+        reSave(allRecordedDays, with: "workout intensity field", markingDone: Self.workoutIntensityMigrationKey)
+    }
 
-        flags.markDone(Self.workoutIntensityMigrationKey)
+    /// Re-saves the days in the current format, then marks the migration done. A save that doesn't
+    /// write leaves it pending, so it runs again on the next launch.
+    private func reSave(_ days: [RecordedDayData], with format: String, markingDone key: String) {
+        if days.isEmpty {
+            logger.debug("No data to migrate")
+        } else if cloudSource.save(days) {
+            logger.info("Re-saved \(days.count) day(s) with \(format)")
+        } else {
+            logger.error("Re-save didn't write; will retry next launch")
+            return
+        }
+        flags.markDone(key)
     }
 }
