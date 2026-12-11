@@ -110,7 +110,9 @@ struct DataMigration {
         }
 
         guard cloudSource.save(existingData) else {
-            logger.error("Kept the legacy store: the iCloud save didn't write; will retry next launch")
+            // No retry: it would replace days logged in iCloud since. The legacy store keeps the days (#254)
+            logger.error("Kept the legacy store: the iCloud save didn't write")
+            flags.markDone(Self.iCloudMigrationKey)
             return
         }
 

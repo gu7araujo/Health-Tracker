@@ -12,14 +12,20 @@ final class SaveFailureUITests: HealthTrackerUITestCase {
     }
 
     func testFailedSaveTellsTheUserInEnglishAndPortuguese() {
-        XCTContext.runActivity(named: "English") { _ in
-            logMoodAndAssertAlert(titled: EnglishLabel.saveFailedTitle)
+        XCTContext.runActivity(named: "English, saving a meal from its sheet") { _ in
+            addMeal(items: ["Oatmeal"])
+            dismissAlert(titled: EnglishLabel.saveFailedTitle)
+            assertNotExists(element(AccessibilityID.mealCard(0)))
         }
 
         XCTContext.runActivity(named: "Portuguese") { _ in
             app.terminate()
             launch(language: "pt-BR", locale: "pt_BR")
-            logMoodAndAssertAlert(titled: "Alteração não salva")
+            let good = app.buttons[AccessibilityID.moodButtonGood]
+            scrollTo(good)
+            assertExists(good).tap()
+            dismissAlert(titled: "Alteração não salva")
+            XCTAssertFalse(good.isSelected)
         }
     }
 
@@ -31,11 +37,7 @@ final class SaveFailureUITests: HealthTrackerUITestCase {
         launchRetryingOnce { app.launch() }
     }
 
-    private func logMoodAndAssertAlert(titled title: String) {
-        let good = app.buttons[AccessibilityID.moodButtonGood]
-        scrollTo(good)
-        assertExists(good).tap()
-
+    private func dismissAlert(titled title: String) {
         let alert = assertExists(app.alerts[title])
         alert.buttons.firstMatch.tap()
         assertNotExists(alert)

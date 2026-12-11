@@ -83,7 +83,8 @@ struct DataMigrationTests {
         #expect(logger.didLog(level: .info, containing: "Successfully migrated 1 day(s) to iCloud Drive"))
     }
 
-    @Test("When the iCloud save doesn't write, the legacy store stays and the migration retries")
+    /// A retry would replace days logged in iCloud since, so it doesn't retry; the legacy store keeps the days.
+    @Test("When the iCloud save doesn't write, the legacy store stays and the migration doesn't retry")
     func migrateToICloudDrive_keepsLegacyStoreWhenSaveDoesNotWrite() throws {
         let legacy = MockLocalDataSource()
         legacy.loadResult = try recordedDays()
@@ -94,7 +95,7 @@ struct DataMigrationTests {
         makeMigration(legacy: legacy, cloud: cloud, flags: flags).migrateToICloudDrive()
 
         #expect(!flags.clearLegacyStoreCalled)
-        #expect(!flags.isDone(DataMigration.iCloudMigrationKey))
+        #expect(flags.isDone(DataMigration.iCloudMigrationKey))
     }
 
     // MARK: - File migrations

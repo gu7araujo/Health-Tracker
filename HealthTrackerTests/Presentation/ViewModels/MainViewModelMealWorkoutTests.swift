@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import HealthTracker
+import Synchronization
 import Testing
 
 @MainActor
@@ -52,9 +53,8 @@ struct MainViewModelMealWorkoutTests {
         #expect(mockNotificationService.cancelNotificationsRanOnMainThread == false)
     }
 
-    @Test func addMeal_whenSaveDoesNotWrite_reportsItAndKeepsReminders() async {
-        let mockNotificationService = MockNotificationService()
-        let (viewModel, mockRepository) = createViewModel(notificationService: mockNotificationService)
+    @Test func addMeal_whenSaveDoesNotWrite_reportsItAndShowsTheStoredDay() {
+        let (viewModel, mockRepository) = createViewModel()
         viewModel.loadData()
         viewModel.selectedDate = TestDataBuilder.fixedDate
         mockRepository.saveResult = false
@@ -62,10 +62,26 @@ struct MainViewModelMealWorkoutTests {
         viewModel.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
 
         #expect(viewModel.saveFailed)
-        // A later save that writes cancels reminders once: the failed save cancelled none.
+        #expect(viewModel.currentDayData?.meals.isEmpty == true)
+    }
+
+    @Test func addMeal_whenSaveDoesNotWrite_keepsReminders() async {
+        let mockNotificationService = MockNotificationService()
+        let (viewModel, mockRepository) = createViewModel(notificationService: mockNotificationService)
+        viewModel.loadData()
+        viewModel.selectedDate = TestDataBuilder.fixedDate
+        mockRepository.saveResult = false
+        viewModel.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
+
+        // A later save that writes cancels reminders once: the failed save cancelled none
         mockRepository.saveResult = true
+        let resumed = Mutex(false)
         await withCheckedContinuation { continuation in
-            mockNotificationService.onCancelNotifications = { continuation.resume() }
+            mockNotificationService.onCancelNotifications = {
+                if resumed.withLock({ wasResumed in defer { wasResumed = true }; return !wasResumed }) {
+                    continuation.resume()
+                }
+            }
             viewModel.addMeal(Meal(description: "Lunch", quantity: .small, satisfaction: .fifty))
         }
         #expect(mockNotificationService.cancelNotificationsIdentifiers.count == 1)

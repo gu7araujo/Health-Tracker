@@ -11,7 +11,7 @@
 
 /* Save Failed Alert */
 "save_failed_title" = "Change not saved";
-"save_failed_message" = "Your last change couldn't be stored. Check iCloud Drive, then log it again.";
+"save_failed_message" = "Clune couldn't save your last change. Check that iCloud Drive is on and your iPhone has free space, then try again.";
 
 /* Section Headers */
 "meals_section" = "Meals";
