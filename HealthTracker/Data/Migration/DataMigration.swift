@@ -93,7 +93,7 @@ struct DataMigration {
     }
 
     /// Migrates existing data from UserDefaults to iCloud Drive if not already done.
-    /// - Safe to call multiple times; only runs the actual migration once.
+    /// - Safe to call multiple times; once it completes, later calls do nothing.
     /// - Empty day entries are automatically filtered out during the load (via `RecordedDayData` parsing).
     /// - Merges into the days already in iCloud; a legacy day whose date iCloud already holds is dropped.
     /// - Cleans up old UserDefaults data only once iCloud holds every migrated day; otherwise retries next launch.

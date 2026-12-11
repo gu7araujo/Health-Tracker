@@ -16,7 +16,7 @@ import Testing
 struct DataMigrationTests {
     // MARK: - Helpers
 
-    private func makeMigration(
+    func makeMigration(
         legacy: MockLocalDataSource? = nil,
         cloud: MockLocalDataSource? = nil,
         flags: MockMigrationFlagStore? = nil,
