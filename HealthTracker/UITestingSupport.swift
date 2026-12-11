@@ -28,8 +28,12 @@ enum UITestingSupport {
         .appendingPathComponent("uitest-\(UUID().uuidString)", isDirectory: true)
 
     /// Production repository, or one backed by this launch's temp directory when UI testing.
-    static func makeRepository() -> HealthDataRepositoryProtocol {
-        guard isActive else { return HealthDataRepository() }
-        return HealthDataRepository(dataSource: ICloudDriveDataSource(directoryOverride: directory))
+    /// With `-uiTestingUnwritableStore` too, every save fails: no directory can be created under `/dev/null`.
+    static func makeRepository(
+        arguments: [String] = ProcessInfo.processInfo.arguments
+    ) -> HealthDataRepositoryProtocol {
+        guard arguments.contains("-uiTesting") else { return HealthDataRepository() }
+        let store = arguments.contains("-uiTestingUnwritableStore") ? URL(filePath: "/dev/null/store") : directory
+        return HealthDataRepository(dataSource: ICloudDriveDataSource(directoryOverride: store))
     }
 }

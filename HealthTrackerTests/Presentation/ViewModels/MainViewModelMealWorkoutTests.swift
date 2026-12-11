@@ -52,6 +52,35 @@ struct MainViewModelMealWorkoutTests {
         #expect(mockNotificationService.cancelNotificationsRanOnMainThread == false)
     }
 
+    @Test func addMeal_whenSaveDoesNotWrite_reportsItAndKeepsReminders() async {
+        let mockNotificationService = MockNotificationService()
+        let (viewModel, mockRepository) = createViewModel(notificationService: mockNotificationService)
+        viewModel.loadData()
+        viewModel.selectedDate = TestDataBuilder.fixedDate
+        mockRepository.saveResult = false
+
+        viewModel.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
+
+        #expect(viewModel.saveFailed)
+        // A later save that writes cancels reminders once: the failed save cancelled none.
+        mockRepository.saveResult = true
+        await withCheckedContinuation { continuation in
+            mockNotificationService.onCancelNotifications = { continuation.resume() }
+            viewModel.addMeal(Meal(description: "Lunch", quantity: .small, satisfaction: .fifty))
+        }
+        #expect(mockNotificationService.cancelNotificationsIdentifiers.count == 1)
+    }
+
+    @Test func addMeal_whenSaveWrites_reportsNoFailure() {
+        let (viewModel, _) = createViewModel()
+        viewModel.loadData()
+        viewModel.selectedDate = TestDataBuilder.fixedDate
+
+        viewModel.addMeal(Meal(description: "Breakfast", quantity: .small, satisfaction: .fifty))
+
+        #expect(!viewModel.saveFailed)
+    }
+
     @Test func addMeal_withMultipleItems_preservesItems() {
         let (viewModel, mockRepository) = createViewModel()
         mockRepository.loadAllDaysResult = []
