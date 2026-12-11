@@ -24,10 +24,13 @@ import Foundation
 final nonisolated class CancelNotificationsUseCase: Sendable {
     private let notificationService: NotificationServiceProtocol
     private let logger: LoggerProtocol
+    private let calendar: Calendar
 
-    init(notificationService: NotificationServiceProtocol, logger: LoggerProtocol) {
+    /// - Parameter calendar: The calendar whose time zone decides which day's reminders are cancelled.
+    init(notificationService: NotificationServiceProtocol, logger: LoggerProtocol, calendar: Calendar = .current) {
         self.notificationService = notificationService
         self.logger = logger
+        self.calendar = calendar
     }
 
     /// Cancels all notifications for today (both pending and delivered).
