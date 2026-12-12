@@ -69,6 +69,7 @@ strings_file "$TMP/fmt-pass" en Localizable.strings '"hours_minutes" = "%dh%dm";
 "literal_percent" = "30% and 100%% sure, 50% off";
 "key %@" = "Logged: %@.";
 "range" = "Aim for 30%-50% of calories";
+"percent_space" = "%d% of goal";
 "multi_line" = "Line one
 Line two";'
 strings_file "$TMP/fmt-pass" pt-BR Localizable.strings '"hours_minutes" = "%dh%dmin";
@@ -77,6 +78,7 @@ strings_file "$TMP/fmt-pass" pt-BR Localizable.strings '"hours_minutes" = "%dh%d
 "literal_percent" = "30% e 100%% certo, 50% de desconto";
 "key %@" = "Registrado: %@.";
 "range" = "Busque de 30% a 50% das calorias";
+"percent_space" = "%d% da meta";
 "multi_line" = "Linha um
 Linha dois";'
 out="$("$SCRIPT" "$TMP/fmt-pass")"
@@ -84,27 +86,31 @@ code=$?
 [ "$code" -eq 0 ] || fail "matching placeholders should exit 0 (got $code): $out"
 [ -z "$out" ] || fail "matching placeholders should print nothing, got: $out"
 
-# Must fail: a dropped argument, a changed type, swapped positions, every argument dropped, a "% d"
-# beside other placeholders, a dropped argument after a newline or a tab, and a bare key at the end.
+# Must fail: a dropped argument, a changed type, swapped positions, every argument dropped, a changed
+# length (%d to %ld), a changed argument after a newline, a tab or an escaped newline, and a bare key.
 strings_file "$TMP/fmt-fail" en Localizable.strings '"hours_minutes" = "%dh%dm";
 "label" = "Size: %@";
 "reordered" = "%1$@ on %2$ld";
 "same" = "%d";
 "dropped_all" = "%@ L";
-"space_flag" = "%d%% off";
+"width" = "%d steps";
 "multi_line_drop" = "Total:
 %d of %@";
-"tab" = "a	%@ b %d";
+"tab" = "a'$'\t''%@ b %d";
+"escaped_newline" = "a\
+%d";
 "bare_at_end"'
 strings_file "$TMP/fmt-fail" pt-BR Localizable.strings '"hours_minutes" = "%dh";
 "label" = "Porção: %d";
 "reordered" = "%2$@ em %1$ld";
 "same" = "%d";
 "dropped_all" = "L";
-"space_flag" = "%d% de desconto";
+"width" = "%ld passos";
 "multi_line_drop" = "Total:
 %@";
-"tab" = "a	%@";'
+"tab" = "a'$'\t''%@";
+"escaped_newline" = "a\
+%@";'
 out="$("$SCRIPT" "$TMP/fmt-fail")"
 code=$?
 [ "$code" -eq 1 ] || fail "mismatched placeholders should exit 1 (got $code)"
@@ -112,10 +118,11 @@ expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localiza
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "label" placeholders "%1$d" differ from en.lproj "%1$@"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "reordered" placeholders "%1$ld %2$@" differ from en.lproj "%1$@ %2$ld"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "dropped_all" placeholders "" differ from en.lproj "%1$@"'
-expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "space_flag" placeholders "%1$d %2$d" differ from en.lproj "%1$d"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "width" placeholders "%1$ld" differ from en.lproj "%1$d"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "escaped_newline" placeholders "%1$@" differ from en.lproj "%1$d"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "multi_line_drop" placeholders "%1$@" differ from en.lproj "%1$d %2$@"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "tab" placeholders "%1$@" differ from en.lproj "%1$@ %2$d"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: missing key "bare_at_end" (present in en.lproj)'
-[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 8 ] || fail "expected exactly 8 placeholder violations, got:"$'\n'"$out"
+[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 9 ] || fail "expected exactly 9 placeholder violations, got:"$'\n'"$out"
 
 [ "$failures" -eq 0 ]
