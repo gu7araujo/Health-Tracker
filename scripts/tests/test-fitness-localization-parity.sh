@@ -42,9 +42,10 @@ code=$?
 [ "$code" -eq 0 ] || fail "matching key sets should exit 0 (got $code): $out"
 [ -z "$out" ] || fail "matching key sets should print nothing, got: $out"
 
-# Must fail: a key missing on each side, and a file missing from each locale.
+# Must fail: a key missing on each side (one written without a value), and a file missing from each locale.
 strings_file "$TMP/fail" en Localizable.strings '"shared" = "Shared";
-"only_en" = "English only";'
+"only_en" = "English only";
+"bare_key";'
 strings_file "$TMP/fail" pt-BR Localizable.strings '"shared" = "Compartilhado";
 "only_pt" = "Só português";'
 strings_file "$TMP/fail" en AppShortcuts.strings '"shortcut" = "Log water";'
@@ -54,8 +55,45 @@ code=$?
 [ "$code" -eq 1 ] || fail "mismatched key sets should exit 1 (got $code)"
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: missing key "only_en" (present in en.lproj)'
 expect "$out" 'localization-parity: HealthTracker/Resources/en.lproj/Localizable.strings: missing key "only_pt" (present in pt-BR.lproj)'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: missing key "bare_key" (present in en.lproj)'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/AppShortcuts.strings: missing file (present in en.lproj)'
 expect "$out" 'localization-parity: HealthTracker/Resources/en.lproj/Extra.strings: missing file (present in pt-BR.lproj)'
-[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 4 ] || fail "expected exactly 4 violations, got:"$'\n'"$out"
+[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 5 ] || fail "expected exactly 5 violations, got:"$'\n'"$out"
+
+# Must pass: the same placeholders per argument, however the translation places them.
+strings_file "$TMP/fmt-pass" en Localizable.strings '"hours_minutes" = "%dh%dm";
+"reordered" = "%1$@ on %2$ld";
+"precision" = "%.1f L";
+"literal_percent" = "30% and 100%% sure, 50% off";
+"key %@" = "Logged: %@.";'
+strings_file "$TMP/fmt-pass" pt-BR Localizable.strings '"hours_minutes" = "%dh%dmin";
+"reordered" = "em %2$ld, %1$@";
+"precision" = "%.2f L";
+"literal_percent" = "30% e 100%% certo, 50% de desconto";
+"key %@" = "Registrado: %@.";'
+out="$("$SCRIPT" "$TMP/fmt-pass")"
+code=$?
+[ "$code" -eq 0 ] || fail "matching placeholders should exit 0 (got $code): $out"
+[ -z "$out" ] || fail "matching placeholders should print nothing, got: $out"
+
+# Must fail: a dropped argument, a changed type, swapped positions, and every argument dropped.
+strings_file "$TMP/fmt-fail" en Localizable.strings '"hours_minutes" = "%dh%dm";
+"label" = "Size: %@";
+"reordered" = "%1$@ on %2$ld";
+"same" = "%d";
+"dropped_all" = "%@ L";'
+strings_file "$TMP/fmt-fail" pt-BR Localizable.strings '"hours_minutes" = "%dh";
+"label" = "Porção: %d";
+"reordered" = "%2$@ em %1$ld";
+"same" = "%d";
+"dropped_all" = "L";'
+out="$("$SCRIPT" "$TMP/fmt-fail")"
+code=$?
+[ "$code" -eq 1 ] || fail "mismatched placeholders should exit 1 (got $code)"
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "hours_minutes" placeholders "%1$d" differ from en.lproj "%1$d %2$d"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "label" placeholders "%1$d" differ from en.lproj "%1$@"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "reordered" placeholders "%1$ld %2$@" differ from en.lproj "%1$@ %2$ld"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "dropped_all" placeholders "" differ from en.lproj "%1$@"'
+[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 4 ] || fail "expected exactly 4 placeholder violations, got:"$'\n'"$out"
 
 [ "$failures" -eq 0 ]
