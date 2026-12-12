@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# scripts/fitness/localization-parity.sh: every *.strings file has the same key set in en and pt-BR.
+# scripts/fitness/localization-parity.sh: every *.strings file has the same key set in en and pt-BR,
+# and each key's pt-BR value takes the same format arguments as its en value.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -60,33 +61,50 @@ expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/AppShort
 expect "$out" 'localization-parity: HealthTracker/Resources/en.lproj/Extra.strings: missing file (present in pt-BR.lproj)'
 [ "$(wc -l <<<"$out" | tr -d ' ')" -eq 5 ] || fail "expected exactly 5 violations, got:"$'\n'"$out"
 
-# Must pass: the same placeholders per argument, however the translation places them.
+# Must pass: the same placeholders per argument, however the translation places them; literal "%"
+# text; values spanning lines.
 strings_file "$TMP/fmt-pass" en Localizable.strings '"hours_minutes" = "%dh%dm";
 "reordered" = "%1$@ on %2$ld";
 "precision" = "%.1f L";
 "literal_percent" = "30% and 100%% sure, 50% off";
-"key %@" = "Logged: %@.";'
+"key %@" = "Logged: %@.";
+"range" = "Aim for 30%-50% of calories";
+"multi_line" = "Line one
+Line two";'
 strings_file "$TMP/fmt-pass" pt-BR Localizable.strings '"hours_minutes" = "%dh%dmin";
 "reordered" = "em %2$ld, %1$@";
 "precision" = "%.2f L";
 "literal_percent" = "30% e 100%% certo, 50% de desconto";
-"key %@" = "Registrado: %@.";'
+"key %@" = "Registrado: %@.";
+"range" = "Busque de 30% a 50% das calorias";
+"multi_line" = "Linha um
+Linha dois";'
 out="$("$SCRIPT" "$TMP/fmt-pass")"
 code=$?
 [ "$code" -eq 0 ] || fail "matching placeholders should exit 0 (got $code): $out"
 [ -z "$out" ] || fail "matching placeholders should print nothing, got: $out"
 
-# Must fail: a dropped argument, a changed type, swapped positions, and every argument dropped.
+# Must fail: a dropped argument, a changed type, swapped positions, every argument dropped, a "% d"
+# beside other placeholders, a dropped argument after a newline or a tab, and a bare key at the end.
 strings_file "$TMP/fmt-fail" en Localizable.strings '"hours_minutes" = "%dh%dm";
 "label" = "Size: %@";
 "reordered" = "%1$@ on %2$ld";
 "same" = "%d";
-"dropped_all" = "%@ L";'
+"dropped_all" = "%@ L";
+"space_flag" = "%d%% off";
+"multi_line_drop" = "Total:
+%d of %@";
+"tab" = "a	%@ b %d";
+"bare_at_end"'
 strings_file "$TMP/fmt-fail" pt-BR Localizable.strings '"hours_minutes" = "%dh";
 "label" = "Porção: %d";
 "reordered" = "%2$@ em %1$ld";
 "same" = "%d";
-"dropped_all" = "L";'
+"dropped_all" = "L";
+"space_flag" = "%d% de desconto";
+"multi_line_drop" = "Total:
+%@";
+"tab" = "a	%@";'
 out="$("$SCRIPT" "$TMP/fmt-fail")"
 code=$?
 [ "$code" -eq 1 ] || fail "mismatched placeholders should exit 1 (got $code)"
@@ -94,6 +112,10 @@ expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localiza
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "label" placeholders "%1$d" differ from en.lproj "%1$@"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "reordered" placeholders "%1$ld %2$@" differ from en.lproj "%1$@ %2$ld"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "dropped_all" placeholders "" differ from en.lproj "%1$@"'
-[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 4 ] || fail "expected exactly 4 placeholder violations, got:"$'\n'"$out"
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "space_flag" placeholders "%1$d %2$d" differ from en.lproj "%1$d"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "multi_line_drop" placeholders "%1$@" differ from en.lproj "%1$d %2$@"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "tab" placeholders "%1$@" differ from en.lproj "%1$@ %2$d"'
+expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: missing key "bare_at_end" (present in en.lproj)'
+[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 8 ] || fail "expected exactly 8 placeholder violations, got:"$'\n'"$out"
 
 [ "$failures" -eq 0 ]

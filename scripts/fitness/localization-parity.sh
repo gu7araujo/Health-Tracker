@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Every *.strings file in HealthTracker/Resources/en.lproj must exist in pt-BR.lproj with the identical
 # key set, and vice versa (Presentation rule: "the two files stay in sync"). For each key in both, the
-# pt-BR value must take the same format arguments as the en one: the same type per argument number,
-# whatever their order in the text (%1$@ ... %2$d matches %2$d ... %1$@). Width, precision and flags
-# are not compared, and "%" followed by a space is literal text, not a placeholder.
+# pt-BR value must take the same printf format arguments as the en one: the same type per argument
+# number, whatever their order in the text (%1$@ ... %2$d matches %2$d ... %1$@). Types must match as
+# written (%d and %ld differ); width, precision and flags are not compared. "%%", "%-50%" and the like
+# are literal text, and so is "% d" in a value with no other placeholder ("30% de"). `*` widths and
+# ${...} App Shortcut tokens are not checked.
 #
 # Usage: localization-parity.sh [repo-root]
 # Prints one line per missing file or key and per placeholder mismatch; exits 1 if any.
@@ -16,7 +18,7 @@ export LC_ALL=C
 
 # entries <file>: `key<TAB>value` for every `"key" = "value";` entry, skipping /* */ and // comments.
 # The key and value are the first two string literals of each statement (`"key";` alone means the
-# value is the key); escapes (\") stay as written.
+# value is the key); escapes (\") stay as written, and a raw newline or tab in either is written \n, \t.
 entries() {
   awk '
     {
@@ -27,6 +29,8 @@ entries() {
         if (state == "line") { if (c == "\n") state = ""; continue }
         if (state == "string") {
           if (c == "\\") { text = text substr(line, i, 2); i++ }
+          else if (c == "\n") text = text "\\n"
+          else if (c == "\t") text = text "\\t"
           else if (c == "\"") {
             state = ""; literals++
             if (literals == 1) key = text
@@ -41,6 +45,7 @@ entries() {
         else if (c == ";") { if (literals == 1) print key "\t" key; literals = 0 }
       }
     }
+    END { if (literals == 1) print key "\t" key }
   ' "$1"
 }
 
@@ -48,21 +53,28 @@ entries() {
 # format argument by number with its type: "%dh%@" and "%2$@%1$d" both give "%1$d %2$@".
 placeholders() {
   awk -F '\t' '
-    {
-      rest = $2; next_arg = 0; max = 0; split("", types)
-      while (match(rest, /%[0-9]*[$]?[-+#0]*[0-9]*([.][0-9]*)?(hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGaAcCsSp%]/)) {
-        spec = substr(rest, RSTART + 1, RLENGTH - 1)
-        rest = substr(rest, RSTART + RLENGTH)
-        if (spec == "%") continue
+    # signature(value, flags): the arguments of value, reading flags as the printf flag characters.
+    function signature(value, flags,    spec, n, next_arg, max, types, result) {
+      next_arg = 0; max = 0; split("", types)
+      while (match(value, "%[0-9]*[$]?[" flags "]*[0-9]*([.][0-9]*)?(hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGaAcCsSp%]")) {
+        spec = substr(value, RSTART + 1, RLENGTH - 1)
+        value = substr(value, RSTART + RLENGTH)
+        if (spec ~ /%$/) continue
         if (match(spec, /^[0-9]+[$]/)) { n = substr(spec, 1, RLENGTH - 1) + 0; spec = substr(spec, RLENGTH + 1) }
         else n = ++next_arg
-        sub(/^[-+#0]*[0-9]*([.][0-9]*)?/, "", spec)
+        sub(/^[-+#0 ]*[0-9]*([.][0-9]*)?/, "", spec)
         types[n] = spec
         if (n > max) max = n
       }
-      signature = ""
-      for (n = 1; n <= max; n++) signature = signature (n > 1 ? " " : "") "%" n "$" types[n]
-      print $1 "\t" signature
+      result = ""
+      for (n = 1; n <= max; n++) result = result (n > 1 ? " " : "") "%" n "$" types[n]
+      return result
+    }
+    {
+      # A space flag counts only beside other placeholders, so "30% de" stays literal text.
+      result = signature($2, "-+#0")
+      if (result != "") result = signature($2, "-+#0 ")
+      print $1 "\t" result
     }
   '
 }
