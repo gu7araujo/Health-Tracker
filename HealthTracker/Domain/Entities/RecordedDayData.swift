@@ -22,7 +22,7 @@ struct RecordedDayData: Equatable, Identifiable {
     /// Returns nil if the day has no recorded health data
     /// (empty meals, empty workouts, no water, no mood).
     init?(_ dayData: DayData) {
-        guard dayData.date == .distantPast, !dayData.meals.isEmpty || !dayData.workouts.isEmpty
+        guard !dayData.meals.isEmpty || !dayData.workouts.isEmpty
             || dayData.water != nil || dayData.mood != nil
         else {
             return nil
