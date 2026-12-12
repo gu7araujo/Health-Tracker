@@ -4,8 +4,8 @@
 # pt-BR value must take the same printf format arguments as the en one: the same type per argument
 # number, whatever their order in the text (%1$@ ... %2$d matches %2$d ... %1$@). Types must match as
 # written (%d and %ld differ); width, precision and flags are not compared. "%%", "%-50%" and the like
-# are literal text, and so is "%" before a space ("30% de"): the space flag is not supported. `*`
-# widths, an argument number used twice, and ${...} App Shortcut tokens are not checked.
+# are literal text, and so is "%" before a space ("30% de"): the space and ' flags are not supported.
+# `*` widths, an argument number used twice, and ${...} App Shortcut tokens are not checked.
 #
 # Usage: localization-parity.sh [repo-root]
 # Prints one line per missing file or key and per placeholder mismatch; exits 1 if any.

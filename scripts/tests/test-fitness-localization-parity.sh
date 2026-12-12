@@ -62,7 +62,7 @@ expect "$out" 'localization-parity: HealthTracker/Resources/en.lproj/Extra.strin
 [ "$(wc -l <<<"$out" | tr -d ' ')" -eq 5 ] || fail "expected exactly 5 violations, got:"$'\n'"$out"
 
 # Must pass: the same placeholders per argument, however the translation places them; literal "%"
-# text; values spanning lines.
+# text ("% o" too: the space flag is a documented limit); values spanning lines.
 strings_file "$TMP/fmt-pass" en Localizable.strings '"hours_minutes" = "%dh%dm";
 "reordered" = "%1$@ on %2$ld";
 "precision" = "%.1f L";
@@ -123,6 +123,14 @@ expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localiza
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "multi_line_drop" placeholders "%1$@" differ from en.lproj "%1$d %2$@"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: "tab" placeholders "%1$@" differ from en.lproj "%1$@ %2$d"'
 expect "$out" 'localization-parity: HealthTracker/Resources/pt-BR.lproj/Localizable.strings: missing key "bare_at_end" (present in en.lproj)'
-[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 9 ] || fail "expected exactly 9 placeholder violations, got:"$'\n'"$out"
+[ "$(wc -l <<<"$out" | tr -d ' ')" -eq 9 ] || fail "expected exactly 9 violations, got:"$'\n'"$out"
+
+# Must pass: a file that ends inside an unterminated value names no bare key.
+strings_file "$TMP/unterminated" en Localizable.strings '"a" = "x";
+"b" = "unterminated'
+strings_file "$TMP/unterminated" pt-BR Localizable.strings '"a" = "x";'
+out="$("$SCRIPT" "$TMP/unterminated")"
+code=$?
+[ "$code" -eq 0 ] || fail "an unterminated value should not count as a bare key (got $code): $out"
 
 [ "$failures" -eq 0 ]
